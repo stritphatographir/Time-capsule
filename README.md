@@ -10,6 +10,8 @@ You need Python 3.13 or later and PostgreSQL. The included Docker Compose servic
 $env:POSTGRES_PASSWORD = [guid]::NewGuid().ToString('N')
 # Сохраните пароль: он понадобится при следующем запуске с тем же томом.
 $env:DATABASE_URL = "postgresql+psycopg://capsule:$($env:POSTGRES_PASSWORD)@127.0.0.1:5432/capsules"
+# Секрет для подписи JWT: минимум 32 символа. При смене секрета все выданные токены перестанут работать.
+$env:JWT_SECRET = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
 docker compose up -d --wait
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r 'Time-capsule backend/requirements-dev.txt'
@@ -19,7 +21,19 @@ py -3.13 -m venv .venv
 
 For later runs, reuse the same password and URL. With an existing PostgreSQL server, set `DATABASE_URL` to a database your role owns and skip the Docker commands. URL-encode special characters in credentials. Apply Alembic migrations before starting the API. Tables and data survive process restarts and `docker compose down`.
 
-Open [the website](http://127.0.0.1:8000/app/) to create letters, attach songs, and break seals. Use [Swagger UI](http://127.0.0.1:8000/docs) for the full API, including predictions, reflections, anniversaries, and recipients. Original browser saves and bundled examples are separate from database records. This classroom app shares one collection and has no user authentication.
+Open [the website](http://127.0.0.1:8000/app/) to create letters, attach songs, and break seals. Use [Swagger UI](http://127.0.0.1:8000/docs) for the full API, including predictions, reflections, anniversaries, and recipients. Original browser saves and bundled examples are separate from database records. Capsule endpoints require a JWT (see Authentication below).
+
+## Authentication and authorization
+
+Register with **POST /auth/register** (`email`, `username`, `password` of 8 to 72 bytes). Passwords are stored only as bcrypt hashes. Log in with **POST /auth/login** (`login` is the email or the username) and copy `accessToken`. In Swagger click **Authorize** and paste the token; from code send `Authorization: Bearer <token>`. Tokens last 60 minutes (`ACCESS_TOKEN_MINUTES`). **GET /auth/me** shows the current user.
+
+| Who | What they can do |
+|---|---|
+| Not logged in | `/auth/register`, `/auth/login`, `/songs/search`, `/healthz`. Everything else returns 401. |
+| User | Create capsules. Read, edit, open, reflect on, delete their own capsules and manage their recipients. List only their own capsules. Add a signed note to any capsule. |
+| Admin | Everything a user can do, on every capsule. |
+
+Using someone else's capsule returns 403, a missing one 404. Nobody can become an admin through the API. Promote a user from the command line: `python -m app.make_admin ana@example.com`, run in `Time-capsule backend` with `DATABASE_URL` set. Capsules created before this migration have no owner and are visible only to admins.
 
 ## Try a group capsule
 
@@ -44,7 +58,7 @@ In Swagger, use **POST /capsules/{capsule_id}/notes** with `{"signature":"Ana","
 
 A capsule has many recipients. PostgreSQL enforces the foreign key, cascading deletion, unique normalized email per capsule, and constraints on seal dates and reflections. The services lock the parent row when changing a capsule or its recipients so concurrent requests respect the seal and the 20-recipient limit.
 
-Tests require a PostgreSQL database where the test role can create schemas. Each test migrates a uniquely named schema and removes it afterward. In a terminal with the environment above:
+Tests (registration, login, tokens, 401/403 cases, admin) require a PostgreSQL database where the test role can create schemas. Each test migrates a uniquely named schema and removes it afterward. In a terminal with the environment above:
 
 ```powershell
 $env:TEST_DATABASE_URL = $env:DATABASE_URL

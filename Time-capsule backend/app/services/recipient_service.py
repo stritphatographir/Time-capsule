@@ -6,13 +6,13 @@ from app.services import capsule_service
 MAX_RECIPIENTS = 20
 
 
-def list_recipients(db, capsule_id):
-    capsule_service.get_record(db, capsule_id)
+def list_recipients(db, capsule_id, user):
+    capsule_service.get_authorized(db, capsule_id, user)
     return db.scalars(select(Recipient).where(Recipient.capsule_id == capsule_id).order_by(Recipient.id)).all()
 
 
-def add_recipient(db, capsule_id, payload):
-    parent = capsule_service.get_record(db, capsule_id, lock=True)
+def add_recipient(db, capsule_id, payload, user):
+    parent = capsule_service.get_authorized(db, capsule_id, user, lock=True)
     capsule_service.require_sealed(parent)
     if len(parent.recipients) >= MAX_RECIPIENTS:
         raise RecipientLimitError(f"A capsule can have at most {MAX_RECIPIENTS} recipients.")
@@ -24,8 +24,8 @@ def add_recipient(db, capsule_id, payload):
     return recipient
 
 
-def remove_recipient(db, capsule_id, recipient_id):
-    parent = capsule_service.get_record(db, capsule_id, lock=True)
+def remove_recipient(db, capsule_id, recipient_id, user):
+    parent = capsule_service.get_authorized(db, capsule_id, user, lock=True)
     # Номер получателя может существовать, но относиться к другой капсуле.
     recipient = db.get(Recipient, recipient_id)
     if recipient is None or recipient.capsule_id != capsule_id:

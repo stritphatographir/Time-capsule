@@ -57,3 +57,24 @@ class MusicSearchUnavailableError(AppError):
 class NoteLimitError(AppError):
     status_code = 409
     code = "note_limit_reached"
+
+
+class NotAuthenticatedError(AppError):
+    status_code = 401
+    code = "not_authenticated"
+    # Для 401 по стандарту нужен заголовок WWW-Authenticate.
+    headers = {"WWW-Authenticate": "Bearer"}
+
+
+class InvalidCredentialsError(NotAuthenticatedError):
+    code = "invalid_credentials"
+
+
+class PermissionDeniedError(AppError):
+    status_code = 403
+    code = "forbidden"
+
+
+class DuplicateUserError(AppError):
+    status_code = 409
+    code = "duplicate_user"

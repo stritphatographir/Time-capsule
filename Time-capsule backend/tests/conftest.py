@@ -14,9 +14,22 @@ from sqlalchemy.schema import CreateSchema, DropSchema
 from app.database import engine
 from app.main import app
 
+TEST_SECRET = "test-secret-" + "x" * 32
+
+
+def register_and_login(api, username, password="correct-horse-1"):
+    """Создаёт пользователя и возвращает заголовок Authorization с его токеном."""
+    body = {"email": f"{username}@example.com", "username": username, "password": password}
+    assert api.post("/auth/register", json=body).status_code == 201
+    token = api.post("/auth/login", json={"login": username, "password": password}).json()["accessToken"]
+    return {"Authorization": f"Bearer {token}"}
+
 
 @pytest.fixture
-def client(monkeypatch):
+def db_api(monkeypatch):
+    """Клиент без токена. На нём проверяем 401. Остальные фикстуры строятся поверх него."""
+    monkeypatch.setenv("JWT_SECRET", TEST_SECRET)
+    monkeypatch.setenv("BCRYPT_ROUNDS", "4")
     url = make_url(os.environ["TEST_DATABASE_URL"]).set(drivername="postgresql+psycopg")
     admin = create_engine(url)
     schema = "test_" + uuid4().hex
@@ -35,3 +48,26 @@ def client(monkeypatch):
         with admin.begin() as connection:
             connection.execute(DropSchema(schema, cascade=True))
         admin.dispose()
+
+
+@pytest.fixture
+def anon(db_api):
+    return db_api
+
+
+@pytest.fixture
+def client(db_api):
+    """Обычный пользователь alice. Все старые тесты работают от её имени."""
+    alice = TestClient(app)
+    alice.headers.update(register_and_login(alice, "alice"))
+    return alice
+
+
+@pytest.fixture
+def make_client(db_api):
+    """Фабрика клиентов для других пользователей: у каждого свой токен, база общая."""
+    def factory(username):
+        other = TestClient(app)
+        other.headers.update(register_and_login(other, username))
+        return other
+    return factory

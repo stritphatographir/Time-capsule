@@ -9,7 +9,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.exceptions import AppError
 from app.frontend import install_frontend
-from app.routers import capsules, recipients, songs
+from app.routers import auth, capsules, recipients, songs
 
 app = FastAPI(
     title="Time Capsule API",
@@ -28,6 +28,7 @@ app.add_middleware(
     expose_headers=["Location"],
 )
 
+app.include_router(auth.router)
 app.include_router(capsules.router)
 app.include_router(recipients.router)
 app.include_router(songs.router)
@@ -52,7 +53,9 @@ def error_body(code: str, message: str, fields: list[dict] | None = None) -> dic
 
 @app.exception_handler(AppError)
 async def handle_app_error(request: Request, exc: AppError):
-    return JSONResponse(status_code=exc.status_code, content=error_body(exc.code, exc.message))
+    # У ошибок 401 есть заголовок WWW-Authenticate, у остальных headers нет.
+    headers = getattr(exc, "headers", None)
+    return JSONResponse(status_code=exc.status_code, content=error_body(exc.code, exc.message), headers=headers)
 
 
 @app.exception_handler(RequestValidationError)

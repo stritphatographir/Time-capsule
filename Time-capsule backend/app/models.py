@@ -9,6 +9,20 @@ class Base(DeclarativeBase):
     pass
 
 
+class User(Base):
+    __tablename__ = "users"
+    __table_args__ = (CheckConstraint("role IN ('user', 'admin')", name="valid_role"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # Уникальность email и username гарантирует сама база, а не только проверка в коде.
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    username: Mapped[str] = mapped_column(String(30), unique=True)
+    # Здесь лежит только bcrypt-хеш. Пароль в открытом виде нигде не хранится.
+    password_hash: Mapped[str] = mapped_column(String(100))
+    role: Mapped[str] = mapped_column(String(10), default="user", server_default="user")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    capsules: Mapped[list["Capsule"]] = relationship(back_populates="owner", cascade="all, delete-orphan", passive_deletes=True)
+
+
 class Capsule(Base):
     __tablename__ = "capsules"
     __table_args__ = (
@@ -28,6 +42,9 @@ class Capsule(Base):
     open_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # open_at — запланированная дата, opened_at — когда читатель снял печать.
     opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # NULL бывает только у капсул, созданных до появления пользователей. Их видит только админ.
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    owner: Mapped["User | None"] = relationship(back_populates="capsules")
     notes: Mapped[list["CapsuleNote"]] = relationship(back_populates="capsule", cascade="all, delete-orphan", passive_deletes=True)
     recipients: Mapped[list["Recipient"]] = relationship(back_populates="capsule", cascade="all, delete-orphan", passive_deletes=True)
 

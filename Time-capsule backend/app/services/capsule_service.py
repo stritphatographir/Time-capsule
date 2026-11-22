@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import extract, func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models import Capsule, CapsuleNote
+from app.models import Capsule, CapsuleNote, User
 from app.exceptions import (
     AlreadyOpenedError,
     CapsuleLockedError,
@@ -12,6 +12,7 @@ from app.exceptions import (
     CapsuleNotFoundError,
     InvalidOpenDateError,
     NoteLimitError,
+    PermissionDeniedError,
 )
 from app.schemas.capsule import CapsuleCreate, CapsuleStatus, CapsuleUpdate, SignedNote
 
@@ -50,6 +51,18 @@ def get_record(db: Session, capsule_id: int, *, lock=False) -> Capsule:
     return row
 
 
+def check_access(row: Capsule, user: User) -> None:
+    """Капсулу может менять и читать её владелец или администратор."""
+    if user.role != "admin" and row.owner_id != user.id:
+        raise PermissionDeniedError("You do not have access to this capsule.")
+
+
+def get_authorized(db: Session, capsule_id: int, user: User, *, lock=False) -> Capsule:
+    row = get_record(db, capsule_id, lock=lock)
+    check_access(row, user)
+    return row
+
+
 def public(row, now):
     # Даже когда срок наступил, письмо остаётся закрытым, пока кто-нибудь не снимет печать.
     opened = row.opened_at is not None
@@ -65,19 +78,22 @@ def require_sealed(row):
         raise CapsuleNotEditableError("Only a sealed capsule can be edited.")
 
 
-def create_capsule(db: Session, payload: CapsuleCreate):
+def create_capsule(db: Session, payload: CapsuleCreate, user: User):
     values = payload.model_dump()
     values["open_at"] = _as_utc(payload.open_at)
     _check_open_at(values["open_at"])
-    row = Capsule(**values, created_at=utcnow())
+    row = Capsule(**values, created_at=utcnow(), owner_id=user.id)
     db.add(row)
     db.commit()
     return public(row, utcnow())
 
 
-def list_capsules(db: Session, status=None, search=None, limit=20, offset=0):
+def list_capsules(db: Session, user: User, status=None, search=None, limit=20, offset=0):
     now = utcnow()
     query = select(Capsule).options(selectinload(Capsule.recipients))
+    if user.role != "admin":
+        # Обычный пользователь видит в списке только свои капсулы.
+        query = query.where(Capsule.owner_id == user.id)
     if status == CapsuleStatus.opened:
         query = query.where(Capsule.opened_at.is_not(None))
     elif status in (CapsuleStatus.ready, CapsuleStatus.sealed):
@@ -105,8 +121,8 @@ def capsule_detail(db, row, now):
     return {**data, "note_count": len(notes), "notes": notes}
 
 
-def get_capsule(db, capsule_id):
-    return capsule_detail(db, get_record(db, capsule_id), utcnow())
+def get_capsule(db, capsule_id, user):
+    return capsule_detail(db, get_authorized(db, capsule_id, user), utcnow())
 
 
 def add_note(db: Session, capsule_id: int, payload: SignedNote):
@@ -120,8 +136,8 @@ def add_note(db: Session, capsule_id: int, payload: SignedNote):
     return {"note_count": count + 1}
 
 
-def update_capsule(db, capsule_id, payload: CapsuleUpdate):
-    row = get_record(db, capsule_id, lock=True)
+def update_capsule(db, capsule_id, payload: CapsuleUpdate, user):
+    row = get_authorized(db, capsule_id, user, lock=True)
     require_sealed(row)
     changes = payload.model_dump(exclude_unset=True)
     if "open_at" in changes:
@@ -133,13 +149,13 @@ def update_capsule(db, capsule_id, payload: CapsuleUpdate):
     return public(row, utcnow())
 
 
-def delete_capsule(db, capsule_id):
-    db.delete(get_record(db, capsule_id, lock=True))
+def delete_capsule(db, capsule_id, user):
+    db.delete(get_authorized(db, capsule_id, user, lock=True))
     db.commit()
 
 
-def open_capsule(db, capsule_id):
-    row = get_record(db, capsule_id, lock=True)
+def open_capsule(db, capsule_id, user):
+    row = get_authorized(db, capsule_id, user, lock=True)
     if row.opened_at is not None:
         raise AlreadyOpenedError("This capsule has already been opened.")
     now = utcnow()
@@ -150,8 +166,8 @@ def open_capsule(db, capsule_id):
     return capsule_detail(db, row, now)
 
 
-def record_reflection(db, capsule_id, text):
-    row = get_record(db, capsule_id, lock=True)
+def record_reflection(db, capsule_id, text, user):
+    row = get_authorized(db, capsule_id, user, lock=True)
     if row.opened_at is None:
         raise CapsuleLockedError("Open your capsule before reflecting on it.")
     row.reflection = text
@@ -159,12 +175,15 @@ def record_reflection(db, capsule_id, text):
     return public(row, utcnow())
 
 
-def anniversaries(db, day, limit, offset):
+def anniversaries(db, day, limit, offset, user):
     # Годовщину считаем по дню открытия в UTC, независимо от часового пояса базы.
     opened_utc = func.timezone("UTC", Capsule.opened_at)
-    rows = db.scalars(select(Capsule).options(selectinload(Capsule.recipients)).where(
+    query = select(Capsule).options(selectinload(Capsule.recipients)).where(
         extract("month", opened_utc) == day.month,
         extract("day", opened_utc) == day.day,
         extract("year", opened_utc) < day.year,
-    ).order_by(Capsule.opened_at.desc(), Capsule.id).limit(limit).offset(offset))
+    )
+    if user.role != "admin":
+        query = query.where(Capsule.owner_id == user.id)
+    rows = db.scalars(query.order_by(Capsule.opened_at.desc(), Capsule.id).limit(limit).offset(offset))
     return [public(row, utcnow()) for row in rows]
