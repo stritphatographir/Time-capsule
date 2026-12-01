@@ -18,8 +18,17 @@ function who(activity, verb) {
   return line;
 }
 
+// "Only you" marks private capsules: they show in your own feed but nobody else's.
+function privacyBadge(capsule) {
+  if (capsule.visibility !== "private") return null;
+  const badge = el("span", "only-you", "Only you");
+  badge.title = "Private: only you and the people it’s addressed to can see this.";
+  return badge;
+}
+
 function reactionSummary(capsule) {
   const counts = capsule.reactionCounts || {};
+  if (!REACTIONS.some(([key]) => counts[key])) return null;
   const summary = el("span", "reaction-summary");
   for (const [key, glyph, label] of REACTIONS) {
     if (!counts[key]) continue;
@@ -37,11 +46,14 @@ function openedCard(activity) {
   const title = el("h3");
   title.append(link(capsule.title, capsuleUrl(capsule.id)));
   picture.append(title, capsulePostmark({ ...capsule, status: "opened" }));
+  const badge = privacyBadge(capsule);
+  if (badge) picture.append(badge);
   const message = el("div", "pc-message");
   message.append(who(activity, "opened a capsule"));
   if (capsule.message) message.append(el("p", "pc-excerpt", capsule.message));
   const foot = el("div", "pc-foot");
-  foot.append(reactionSummary(capsule));
+  const reactions = reactionSummary(capsule);
+  if (reactions) foot.append(reactions);
   if (capsule.commentCount) foot.append(el("span", "", capsule.commentCount === 1 ? "1 comment" : `${capsule.commentCount} comments`));
   foot.append(link("Read it", capsuleUrl(capsule.id), "pc-link"));
   message.append(foot);
@@ -55,8 +67,11 @@ function sealedCard(activity) {
   text.append(who(activity, "sealed a capsule"));
   const { capsule } = activity;
   const note = capsule.status === "opened" ? "It has since been opened."
-    : capsule.openAt ? "Nobody can read it until the date on the postmark." : "The opening date is a secret.";
+    : capsule.status === "ready" ? "Its day has come. It’s waiting for someone to break the seal."
+      : capsule.openAt ? "Nobody can read it until the date on the postmark." : "The opening date is a secret.";
   text.append(el("p", "feed-sealed-note", note));
+  const badge = privacyBadge(capsule);
+  if (badge) text.append(badge);
   card.append(text, stamp(capsule, { size: "sm", from: null }));
   return card;
 }

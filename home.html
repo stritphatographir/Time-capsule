@@ -17,29 +17,31 @@
     <div class="page-title">
       <div>
         <h1 id="greeting">Your capsules</h1>
-        <p class="lede" id="next-open" aria-live="polite"></p>
+        <p class="lede" id="next-open"></p>
       </div>
     </div>
     <dl id="stats" class="stats-strip" aria-label="Capsule stats"></dl>
+    <section id="welcome" class="welcome" aria-labelledby="welcome-title" hidden></section>
     <section class="section" id="ready-section" aria-labelledby="ready-title" hidden>
       <div class="section-head"><h2 id="ready-title">Ready to open</h2><p>The day has come for these.</p></div>
-      <div id="ready" class="ready-list" aria-live="polite"></div>
+      <div id="ready" class="ready-list"></div>
     </section>
-    <section class="section" aria-labelledby="soon-title">
+    <section class="section" id="soon-section" aria-labelledby="soon-title">
       <div class="section-head"><h2 id="soon-title">In transit</h2><p>Sealed and travelling to their opening day.</p></div>
       <div id="soon" class="stamp-grid"><p class="loading">Loading…</p></div>
     </section>
-    <section class="section" aria-labelledby="inbox-title">
+    <section class="section" id="inbox-section" aria-labelledby="inbox-title">
       <div class="section-head"><h2 id="inbox-title">Inbox</h2><p>Capsules friends sent you or asked you to fill.</p></div>
       <div id="inbox" class="row-list"><p class="loading">Loading…</p></div>
     </section>
-    <section class="section" aria-labelledby="archive-title">
+    <section class="section" id="archive-section" aria-labelledby="archive-title">
       <div class="section-head"><h2 id="archive-title">All your capsules</h2></div>
-      <div class="filter-row">
+      <div class="filter-row" id="archive-filters">
         <label>Search by title <input id="archive-query" type="search" placeholder="Title"></label>
         <label>Status <select id="archive-status"><option value="">All</option><option value="sealed">Sealed</option><option value="ready">Ready</option><option value="opened">Opened</option></select></label>
       </div>
-      <div id="archive" class="row-list" aria-live="polite"><p class="loading">Loading…</p></div>
+      <p id="archive-results" class="visually-hidden" role="status"></p>
+      <div id="archive" class="row-list"><p class="loading">Loading…</p></div>
     </section>
   </main>
   <script type="module" src="js/home.js"></script>

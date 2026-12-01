@@ -1,4 +1,5 @@
-import { DEMO_CAPSULE_ID, getExamples, token } from "./api.js";
+import { token } from "./api.js";
+import { DEMO_CAPSULE_ID, getExamples } from "./legacy-demo.js";
 import { avatar, capsulePostmark, el, envelope, link, postmarkDate, reducedMotion, relativeTime, startTicker } from "./ui.js";
 import "./nav.js";
 
@@ -37,6 +38,9 @@ function examplePostcard(record, index) {
 if (token()) {
   location.replace("home.html");
 } else {
+  // Visitors are signed out here: send them through sign-up, then straight into the composer.
+  const next = new URL("create.html", location.href).pathname;
+  for (const start of document.querySelectorAll("[data-start]")) start.href = `signup.html?${new URLSearchParams({ next })}`;
   heroEnvelope();
   const examples = document.querySelector("#examples");
   getExamples().then((records) => {

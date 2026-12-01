@@ -1,5 +1,5 @@
-import { createCapsule, errorText, requestApi, requireAuth, searchSongsOnServer, uploadFile } from "./api.js";
-import { avatar, button, capsuleUrl, envelope, nameOf, reducedMotion, startTicker } from "./ui.js";
+import { authConfig, createCapsule, errorText, requestApi, requireAuth, searchSongsOnServer, uploadFile } from "./api.js";
+import { avatar, button, capsuleUrl, el, envelope, nameOf, reducedMotion, startTicker } from "./ui.js";
 import { waxSeal } from "./seal-break.js";
 import { attachmentPicker } from "./attachments.js";
 import "./nav.js";
@@ -23,13 +23,6 @@ const MAX_MESSAGE = 5000;
 let selectedSong = null;
 let searchCounter = 0;
 
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
 // datetime-local хочет формат "2026-10-30T15:42" в местном времени
 function toLocalInputValue(date) {
   const pad = (n) => String(n).padStart(2, "0");
@@ -37,6 +30,11 @@ function toLocalInputValue(date) {
 }
 
 openAtInput.min = toLocalInputValue(new Date());
+
+// The server's minimum lead time; the dev server can shorten it for demos.
+let minLeadSeconds = 60;
+const leadText = () => minLeadSeconds % 60 === 0
+  ? `${minLeadSeconds / 60} minute${minLeadSeconds === 60 ? "" : "s"}` : `${minLeadSeconds} seconds`;
 
 messageInput.addEventListener("input", () => {
   charCount.textContent = `${messageInput.value.length} / ${MAX_MESSAGE}`;
@@ -59,8 +57,8 @@ function validate() {
 
   if (!openAtInput.value || !Number.isFinite(Date.parse(openAtInput.value))) {
     errors.openAt = "Choose when the capsule opens.";
-  } else if (Date.parse(openAtInput.value) < Date.now() + 60000) {
-    errors.openAt = "Choose a time at least one minute from now.";
+  } else if (Date.parse(openAtInput.value) < Date.now() + minLeadSeconds * 1000 && quickLead?.kind !== "demo") {
+    errors.openAt = `Choose a time at least ${leadText()} from now.`;
   }
 
   return errors;
@@ -239,15 +237,26 @@ function setStep(index) {
   submitButton.hidden = step !== panels.length - 1;
 }
 
+// A template fills the title and the date. Switching templates replaces only what the
+// previous template filled in; anything the writer typed or picked stays.
+const filled = { title: "", openAt: "" };
 for (const [title, prompt, years] of templates) {
   const control = button(title, () => {
-    if (!titleInput.value && title !== "Blank") titleInput.value = title;
-    messageInput.placeholder = title === "Blank" ? "" : prompt;
-    if (!openAtInput.value && years !== undefined) {
-      const date = new Date();
-      if (years === 0) date.setFullYear(date.getFullYear() + 1, 0, 1);
-      else date.setFullYear(date.getFullYear() + years);
-      openAtInput.value = toLocalInputValue(date);
+    if (titleInput.value === filled.title) {
+      titleInput.value = filled.title = title === "Blank" ? "" : title;
+    }
+    messageInput.placeholder = title === "Blank" ? "Dear future me," : prompt;
+    if (openAtInput.value === filled.openAt) {
+      let value = "";
+      if (years !== undefined) {
+        const date = new Date();
+        if (years === 0) date.setFullYear(date.getFullYear() + 1, 0, 1);
+        else date.setFullYear(date.getFullYear() + years);
+        value = toLocalInputValue(date);
+      }
+      openAtInput.value = filled.openAt = value;
+      quickLead = null;
+      syncChips();
     }
     for (const other of $("templates").children) other.setAttribute("aria-pressed", String(other === control));
   }, "template-card");
@@ -257,9 +266,66 @@ for (const [title, prompt, years] of templates) {
   $("templates").append(control);
 }
 
+/* Quick dates. "In 1 minute" is for demos: it counts from the moment of sealing, so time
+   spent on the review step doesn't push it under the server's minimum. */
+let quickLead = null;
+const QUICK = [
+  ["demo", () => `In ${minLeadSeconds <= 60 ? "1 minute" : leadText()} (demo)`],
+  ["month", () => "In 1 month"],
+  ["year", () => "In 1 year"],
+  ["five", () => "In 5 years"],
+];
+function quickDate(kind) {
+  const date = new Date();
+  if (kind === "demo") date.setTime(date.getTime() + Math.max(60, minLeadSeconds + 5) * 1000);
+  if (kind === "month") date.setMonth(date.getMonth() + 1);
+  if (kind === "year") date.setFullYear(date.getFullYear() + 1);
+  if (kind === "five") date.setFullYear(date.getFullYear() + 5);
+  return date;
+}
+const chips = el("div", "date-chips");
+chips.setAttribute("role", "group");
+chips.setAttribute("aria-label", "Quick dates");
+function syncChips() {
+  for (const chip of chips.children) {
+    chip.setAttribute("aria-pressed", String(chip.dataset.kind === quickLead?.kind));
+    chip.textContent = QUICK.find(([kind]) => kind === chip.dataset.kind)[1]();
+  }
+}
+for (const [kind] of QUICK) {
+  const chip = button("", () => {
+    const date = quickDate(kind);
+    openAtInput.value = toLocalInputValue(date);
+    quickLead = kind === "demo" ? { kind, ms: date.getTime() - Date.now(), value: openAtInput.value } : { kind, value: openAtInput.value };
+    syncChips();
+    showErrors({});
+  }, "date-chip");
+  chip.dataset.kind = kind;
+  chips.append(chip);
+}
+syncChips();
+openAtInput.closest("label").after(chips);
+openAtInput.addEventListener("input", () => {
+  quickLead = null;
+  syncChips();
+});
+// The demo chip's time is relative; anything else is the exact date shown.
+function openAtValue() {
+  if (quickLead?.kind === "demo" && openAtInput.value === quickLead.value) {
+    return new Date(Date.now() + Math.max(quickLead.ms, (minLeadSeconds + 5) * 1000));
+  }
+  return new Date(openAtInput.value);
+}
+authConfig().then((config) => {
+  if (Number.isFinite(config?.minLeadSeconds) && config.minLeadSeconds >= 0) minLeadSeconds = config.minLeadSeconds;
+  $("opening-hint").textContent = `Your local time. Pick at least ${leadText()} from now.`;
+  syncChips();
+});
+
+const friendNames = new Map();
 function showDelivery(friends) {
+  for (const friend of friends) friendNames.set(friend.username, nameOf(friend));
   const delivery = $("delivery");
-  delivery.removeAttribute("role");
   delivery.replaceChildren(el("p", "field-hint", "Leave everyone unticked to seal it for yourself. Recipients can open it on the day. Contributors can add notes and photos before then."));
   if (!friends.length) {
     const action = el("a", "", "Add friends to send capsules to them");
@@ -299,7 +365,7 @@ function payload() {
     message: messageInput.value.trim(),
     prediction: $("prediction").value.trim() || null,
     song: selectedSong,
-    openAt: new Date(openAtInput.value).toISOString(),
+    openAt: openAtValue().toISOString(),
     hideOpenDate: $("mystery").checked,
     visibility: $("visibility").value,
     recipientUsernames: selected("recipient"),
@@ -309,17 +375,19 @@ function payload() {
 
 function showReview() {
   const data = payload();
+  const names = data.recipientUsernames.map((username) => friendNames.get(username) || `@${username}`);
   const preview = envelope({ title: data.title, status: "sealed", openAt: data.openAt }, {
-    to: data.recipientUsernames.length ? data.recipientUsernames.map((name) => `@${name}`).join(", ") : "Future me",
-    from: `Sealed ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`,
+    to: names.length ? new Intl.ListFormat("en", { type: "conjunction" }).format(names) : "Future you",
+    from: `Sealing ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`,
   });
-  preview.classList.add("is-unsealed");
   $("seal-preview").replaceChildren(preview);
   startTicker();
   const excerpt = el("p", "review-letter handwritten", data.message);
   review.replaceChildren(el("h3", "", data.title), excerpt);
   const lines = [
-    ["Opens", new Date(data.openAt).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }) + (data.hideOpenDate ? " (a secret to everyone else)" : "")],
+    ["Opens", (quickLead?.kind === "demo" && openAtInput.value === quickLead.value
+      ? `${QUICK[0][1]().replace(" (demo)", "")} after you seal it`
+      : new Date(data.openAt).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" })) + (data.hideOpenDate ? " (a secret to everyone else)" : "")],
     ["Recipients", data.recipientUsernames.join(", ") || "None"],
     ["Contributors", data.contributorUsernames.join(", ") || "None"],
     ["Visibility", $("visibility").selectedOptions[0].textContent],
@@ -383,7 +451,7 @@ form.addEventListener("submit", async (event) => {
     }
     const sealed = $("seal-preview").querySelector(".envelope");
     sealed?.querySelector(".env-flap").append(waxSeal());
-    sealed?.classList.replace("is-unsealed", "is-striking");
+    sealed?.classList.add("is-sealing");
     submitButton.textContent = "Sealed";
     report("");
     $("seal-preview").setAttribute("aria-hidden", "false");

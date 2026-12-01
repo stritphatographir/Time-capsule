@@ -38,17 +38,31 @@
   -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--rule);
 }
+/* Off-screen and clipped until focused, so it never peeks out on any page. */
 .skip-link {
   position: absolute;
   left: 12px;
-  top: -60px;
-  padding: 8px 14px;
+  top: 10px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  padding: 0;
   background: var(--ink);
   color: var(--paper);
   border-radius: var(--radius);
   z-index: 60;
 }
-.skip-link:focus { top: 10px; }
+.skip-link:focus, .skip-link:focus-visible {
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip: auto;
+  clip-path: none;
+  padding: 8px 14px;
+}
 
 .brand {
   display: inline-flex;
@@ -160,19 +174,50 @@
 .account-who strong { display: block; font-weight: 600; }
 .account-who span { color: var(--ink-soft); font-size: var(--step--1); }
 
-.notification-list { display: grid; }
-.notification {
+.notification-list { display: grid; list-style: none; margin: 0; padding: 0; }
+.notification { border-top: 1px solid var(--rule); }
+.notification-link {
+  position: relative;
   display: grid;
-  grid-template-columns: 10px 1fr;
-  gap: 2px 10px;
-  padding: 10px 4px;
-  border-top: 1px solid var(--rule);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 10px 22px 10px 6px;
+  margin: 0 -6px;
+  border-radius: var(--radius);
+  color: var(--ink);
+  text-decoration: none;
 }
-.notification::before { content: ""; width: 8px; height: 8px; margin-top: 8px; border-radius: 50%; }
-.notification.is-unread::before { background: var(--airmail-red); }
-.notification a { color: var(--ink); font-weight: 500; text-decoration: none; }
-.notification a:hover { text-decoration: underline; }
-.notification time { grid-column: 2; color: var(--ink-soft); font-size: var(--step--1); }
+.notification-link:hover { background: var(--sheet-2); }
+.notification-link .avatar { margin-top: 2px; }
+.notification-dot { width: 28px; height: 28px; border-radius: 50%; background: var(--sheet-2); }
+.notification-body { display: grid; gap: 2px; min-width: 0; }
+.notification-text { font-size: var(--step--1); line-height: 1.45; overflow-wrap: anywhere; }
+.notification-text strong { font-weight: 600; }
+.notification-text em { font-style: normal; font-weight: 600; color: var(--airmail-blue); }
+.notification time { color: var(--ink-soft); font-size: 12px; }
+.notification.is-unread .notification-link::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  top: 16px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--airmail-red);
+}
+.notification.is-unread .notification-text { font-weight: 500; }
+/* On a phone the panel is pinned to the viewport with even gutters, not to the bell. */
+@media (max-width: 640px) {
+  .nav-menu .nav-panel.notification-panel {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: 72px;
+    width: auto;
+    max-height: calc(100dvh - 72px - 88px);
+  }
+}
 
 /* Mobile tab bar */
 .mobile-tabs { display: none; }
@@ -247,6 +292,8 @@
 }
 .button-primary:hover { background: var(--airmail-red-ink); }
 :root[data-theme="dark"] .button-primary:hover { background: #F37880; }
+.button-danger { background: var(--danger); color: var(--on-accent); }
+.button-danger:hover { background: color-mix(in srgb, var(--danger) 85%, var(--ink)); }
 .button-gold { border-radius: var(--pill); padding-inline: 26px; background: var(--stamp-gold); color: #1D2742; }
 .button-gold:hover { background: #EDB547; }
 .button-small { min-height: 36px; padding: 6px 12px; font-size: var(--step--1); }
@@ -290,6 +337,19 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--danger); }
 textarea { min-height: 120px; resize: vertical; }
 input[type="file"] { display: block; width: 100%; margin-top: 6px; font-size: var(--step--1); font-weight: 400; }
+/* Styled file pickers: the label is the button, the real input stays focusable underneath. */
+.file-pick { position: relative; gap: 8px; cursor: pointer; }
+.file-pick .file-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.file-pick .file-input::file-selector-button { cursor: pointer; }
+.file-pick:has(.file-input:focus-visible) { outline: 2px solid var(--airmail-blue); outline-offset: 2px; }
 input[type="file"]::file-selector-button {
   margin-right: 12px;
   padding: 8px 14px;
@@ -338,6 +398,7 @@ legend { padding: 0; font: 700 var(--step-2)/1.1 var(--font-display); margin-bot
 .person-handle { color: var(--ink-soft); font-size: var(--step--1); }
 
 /* ---------- Empty and status states ---------- */
+.stamp-grid .empty-state { grid-column: 1 / -1; }
 .empty-state {
   display: grid;
   justify-items: start;
@@ -426,6 +487,7 @@ legend { padding: 0; font: 700 var(--step-2)/1.1 var(--font-display); margin-bot
   overflow: visible;
   pointer-events: none;
 }
+.pm-backing { fill: var(--sheet); opacity: .62; stroke: none; }
 .pm-ring { fill: none; stroke: currentColor; stroke-width: 2.6; }
 .pm-ring-thin { stroke-width: 1.1; }
 .postmark text { fill: currentColor; font-family: var(--font-display); }

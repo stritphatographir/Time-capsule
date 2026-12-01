@@ -1,4 +1,5 @@
-import { errorText, requestApi, requireAuth, sendJson, uploadFile } from "./api.js";
+import { currentUser, errorText, loginUrl, requestApi, requireAuth, sendJson, uploadFile } from "./api.js";
+import { filePicker } from "./attachments.js";
 import { avatar, button, el, emptyState, link, nameOf, showList, stamp } from "./ui.js";
 import "./nav.js";
 
@@ -21,9 +22,12 @@ function editForm(user, render) {
   const bio = el("textarea");
   bio.maxLength = 280;
   bio.value = user.bio || "";
-  const file = el("input");
-  file.type = "file";
-  file.accept = "image/*";
+  const picker = filePicker("avatar-file", "Choose a photo", { accept: "image/*", multiple: false });
+  const file = picker.input;
+  const chosen = el("span", "field-hint", "An image up to 5 MB.");
+  file.addEventListener("change", () => { chosen.textContent = file.files[0]?.name || "An image up to 5 MB."; });
+  const avatarField = el("div", "field");
+  avatarField.append(el("span", "label", "Avatar"), picker.label, chosen);
   const save = el("button", "button", "Save changes");
   const cancel = button("Cancel", render);
   const actions = el("div", "action-row");
@@ -32,7 +36,7 @@ function editForm(user, render) {
   feedback.setAttribute("role", "status");
 
   form.append(el("h2", "", "Edit profile"), field("Display name", displayName), field("Bio", bio, "Up to 280 characters."),
-    field("Avatar", file, "An image up to 5 MB."), actions, feedback);
+    avatarField, actions, feedback);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const image = file.files[0];
@@ -107,23 +111,33 @@ function profileView(profile) {
     const album = el("section", "section");
     const head = el("div", "section-head");
     head.append(el("h2", "", "Stamp album"), el("p", "", profile.friendship === "self"
-      ? "Opened capsules your friends or everyone can see." : "Opened capsules you can read."));
+      ? "Your opened capsules. The private ones show only to you." : "Opened capsules you can read."));
     const grid = el("div", "stamp-grid album");
     const empty = profile.friendship === "self"
       ? emptyState("Opened capsules shared with friends or everyone collect here.", link("Start a capsule", "create.html"))
       : "No opened capsules to show yet.";
-    showList(grid, capsules, (capsule) => stamp(capsule, { from: null }), empty);
+    showList(grid, capsules, (capsule) => {
+      const slot = stamp(capsule, { from: null });
+      if (profile.friendship === "self" && capsule.visibility === "private") slot.append(el("span", "only-you", "Only you"));
+      return slot;
+    }, empty);
     album.append(head, grid);
     target.append(album);
   }
+  document.title = `${nameOf(user)} (@${user.username}) | Time Capsule`;
   render();
 }
 
 async function load() {
   try {
-    const handle = username || (await requestApi("/auth/me")).username;
+    const handle = username || (await currentUser()).username;
     profileView(await requestApi(`/users/${encodeURIComponent(handle)}`));
   } catch (error) {
+    if (error.status === 401) {
+      location.replace(loginUrl());
+      return;
+    }
+    document.title = "Profile unavailable | Time Capsule";
     target.replaceChildren(el("h1", "", "Profile unavailable"),
       el("p", "lede", `${error.message} Check the username, or find people from the friends page.`), link("Find friends", "friends.html", "button button-secondary"));
   }
