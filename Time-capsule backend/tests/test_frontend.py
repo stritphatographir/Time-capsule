@@ -4,8 +4,13 @@ def test_fastapi_serves_the_frontend_and_keeps_the_api_routes(client):
     assert homepage.headers["Content-Type"].startswith("text/html")
     assert 'href="create.html"' in homepage.text
 
-    for path in ("index.html", "create.html", "dashboard.html", "capsule.html", "css/styles.css", "js/api.js"):
-        assert client.get(f"/app/{path}").status_code == 200
+    for path in (
+        "index.html", "login.html", "signup.html", "home.html", "dashboard.html",
+        "create.html", "capsule.html", "feed.html", "friends.html", "profile.html",
+        "css/styles.css", "js/api.js", "js/nav.js",
+    ):
+        assert client.get(f"/app/{path}").status_code == 200, path
+    assert "0;url=home.html" in client.get("/app/dashboard.html").text
     assert isinstance(client.get("/app/capsules.json").json(), list)
     assert client.get("/app", follow_redirects=False).headers["Location"].endswith("/app/")
 
@@ -27,7 +32,7 @@ def test_local_live_server_keeps_access_to_the_api(client):
         headers={
             "Origin": origin,
             "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "content-type",
+            "Access-Control-Request-Headers": "authorization, content-type",
         },
     )
     assert response.status_code == 200

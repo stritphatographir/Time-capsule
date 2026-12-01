@@ -1,8 +1,19 @@
+import { DEMO_CAPSULE_ID, getCapsule, isApiCapsuleId, loginUrl, openCapsule, saveReflection, songStoreUrl, submitCapsuleNote, token } from "./api.js";
+import { capsuleSocial, mediaGallery, sealedMedia } from "./capsule-social.js";
+import { button, nameOf } from "./ui.js";
+import "./nav.js";
+
 const stage = document.getElementById("stage");
 const historyBox = document.getElementById("history");
 
 const params = new URLSearchParams(window.location.search);
 const capsuleId = params.get("id");
+const signedIn = Boolean(token());
+const backLink = document.querySelector("#capsule-back");
+if (signedIn) {
+  backLink.href = "home.html";
+  backLink.textContent = "Back to your capsules";
+}
 
 // У примеров таймер можно ускорить для показа. Для сохранённых капсул дату проверяет сервер.
 const demoSeconds = capsuleId === DEMO_CAPSULE_ID ? 10 : Number(params.get("demo")) || 0;
@@ -58,9 +69,9 @@ function showMessage(kind, details) {
   }
 
   if (kind === "not-found") {
-    box.append(el("p", "status-text", "We couldn’t find this capsule. Check the link or pick one from your list."));
-    const link = el("a", "button", "Go to your capsules");
-    link.href = "dashboard.html";
+    box.append(el("p", "status-text", "This capsule is unavailable. Check the link or log in if it was shared with you."));
+    const link = el("a", "button", signedIn ? "Go to your capsules" : "Log in");
+    link.href = signedIn ? "home.html" : loginUrl();
     box.append(link);
   }
 
@@ -131,7 +142,8 @@ function buildTitle() {
 }
 
 function metaText() {
-  const count = capsule.recipientCount;
+  if (capsule.owner) return `From ${nameOf(capsule.owner)}. Written on ${formatDate(capsule.createdAt)}.`;
+  const count = capsule.recipientCount || 0;
   let recipients = recipientsText(count);
   if (isApiCapsuleId(capsuleId)) {
     recipients = count === 0 ? "No recipients added" : `${count} recipient${count === 1 ? "" : "s"}`;
@@ -146,14 +158,14 @@ function noteCountText(count) {
 function buildNoteForm() {
   const section = el("section", "capsule-insert");
   const heading = el("h2", "history-title", "Notes from friends");
-  const count = el("p", "field-hint", noteCountText(capsule.noteCount));
+  const count = el("p", "field-hint", noteCountText(capsule.noteCount || 0));
   section.append(heading, count);
-  if (capsule.noteCount >= 20) return section;
+  if (capsule.noteCount >= 20 || (capsule.myRole && !["owner", "contributor"].includes(capsule.myRole))) return section;
 
   const details = el("details", "note-composer");
   details.append(el("summary", "card-link", "Tuck in a note"));
   const form = el("form");
-  form.append(el("p", "field-hint", "Anyone with this capsule link can leave a signed note before the timer ends. The notes appear when the seal is broken."));
+  form.append(el("p", "field-hint", "Your note stays sealed until the capsule opens."));
   const signature = el("input");
   signature.type = "text";
   signature.id = "note-signature";
@@ -180,7 +192,7 @@ function buildNoteForm() {
     event.preventDefault();
     submit.disabled = true;
     try {
-      const result = await submitCapsuleNote(capsuleId, signature.value.trim(), text.value.trim());
+      const result = await submitCapsuleNote(capsule.id, signature.value.trim(), text.value.trim());
       capsule.noteCount = result.noteCount;
       count.textContent = noteCountText(result.noteCount);
       feedback.textContent = "Your note is sealed inside.";
@@ -199,18 +211,26 @@ function buildNoteForm() {
 function renderSealed() {
   const card = el("article", "capsule-card is-centered");
   card.append(buildSeal(), buildTitle(), el("p", "card-meta", metaText()));
-  card.append(buildCountdown(capsule.openAt));
-  card.append(el("p", "opens-on", `Opens on ${formatDateTime(capsule.openAt)}`));
+  if (capsule.openAt) {
+    card.append(buildCountdown(capsule.openAt));
+    card.append(el("p", "opens-on", `Opens on ${formatDateTime(capsule.openAt)}`));
+  } else {
+    card.append(el("p", "opens-on", "The opening date is a mystery."),
+      button("Check if it’s ready", () => loadCapsule()));
+  }
 
   if (capsule.demo) {
     card.append(el("p", "demo-note", "Break the seal when the countdown ends."));
   }
 
-  if (isApiCapsuleId(capsuleId)) card.append(buildNoteForm());
+  if (isApiCapsuleId(capsule.id)) {
+    card.append(buildNoteForm());
+    if (capsule.mediaCount !== undefined) card.append(sealedMedia(capsule, `/capsules/${capsule.id.slice(4)}`));
+  }
   stage.append(card);
   // Если часы в браузере спешат, дадим серверу пять секунд перед следующей проверкой.
   const pastLocalDeadline = Date.parse(capsule.openAt) <= Date.now();
-  timerId = setInterval(tick, pastLocalDeadline ? 5000 : 1000);
+  if (capsule.openAt) timerId = setInterval(tick, pastLocalDeadline ? 5000 : 1000);
 }
 
 function renderReady() {
@@ -226,7 +246,8 @@ function renderReady() {
   error.setAttribute("role", "alert");
   error.hidden = true;
   button.addEventListener("click", () => breakSeal(card, button, error));
-  card.append(button, error);
+  if (!capsule.myRole || ["owner", "recipient"].includes(capsule.myRole)) card.append(button, error);
+  else card.append(el("p", "field-hint", "The owner or a recipient can break the seal."));
 
   stage.append(card);
 }
@@ -236,7 +257,7 @@ async function breakSeal(card, button, errorBox) {
   errorBox.hidden = true;
 
   try {
-    capsule = await openCapsule(capsuleId, demoOpenAt);
+    capsule = await openCapsule(capsule.id, demoOpenAt);
   } catch (error) {
     errorBox.textContent = error.message;
     errorBox.hidden = false;
@@ -360,7 +381,7 @@ function buildReflection() {
     input.readOnly = true;
     feedback.textContent = "Saving reflection…";
     try {
-      const result = await saveReflection(capsuleId, input.value.trim());
+      const result = await saveReflection(capsule.id, input.value.trim());
       capsule.reflection = result.reflection;
       showSaved();
       details.open = false;
@@ -375,7 +396,8 @@ function buildReflection() {
   });
   form.append(prompt, input, submit);
   details.append(toggle, form);
-  section.append(label, saved, details, feedback);
+  section.append(label, saved);
+  if (signedIn && (!capsule.myRole || capsule.myRole === "owner")) section.append(details, feedback);
   return section;
 }
 
@@ -408,11 +430,22 @@ function renderOpened(justOpened) {
     }
     card.append(notes);
   }
-  if (isApiCapsuleId(capsuleId)) card.append(buildReflection());
+  if (capsule.media?.length) card.append(mediaGallery(capsule.media));
+  if (capsule.prediction || capsule.reflection || (signedIn && isApiCapsuleId(capsule.id) && (!capsule.myRole || capsule.myRole === "owner"))) {
+    card.append(buildReflection());
+  }
   const download = el("button", "button button-secondary keepsake", "Download keepsake (.txt)");
   download.type = "button";
   download.addEventListener("click", downloadKeepsake);
   card.append(download);
+  if (isApiCapsuleId(capsule.id)) {
+    if (signedIn) card.append(capsuleSocial(capsule, `/capsules/${capsule.id.slice(4)}`));
+    else {
+      const signIn = el("a", "quiet-link", "Log in to react or comment");
+      signIn.href = loginUrl();
+      card.append(signIn);
+    }
+  }
   stage.append(card);
   title.focus({ preventScroll: true });
 
@@ -434,7 +467,7 @@ function render() {
     renderSealed();
   }
 
-  loadHistory();
+  if (capsule.openAt) loadHistory();
 }
 
 function formatYear(year) {
