@@ -130,10 +130,12 @@ async function requestApi(path, options = {}) {
   }
 
   if (!response.ok) {
-    // Only the token we sent is cleared; another tab may have logged in again meanwhile.
-    if (response.status === 401 && accessToken && accessToken === readStored()) {
+    // React only while our token is still current (or already cleared by a sibling request);
+    // a different token means another tab logged in again meanwhile.
+    const stored = readStored();
+    if (response.status === 401 && accessToken && (stored === accessToken || stored === null)) {
       if (onUnauthorized === "redirect") signOutTo(loginUrl());
-      else setToken(null);
+      else if (stored) setToken(null);
     }
     const data = await response.json().catch(() => null);
     throw new ApiError(response, data?.error);
