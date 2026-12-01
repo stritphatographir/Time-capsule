@@ -13,3 +13,4 @@ Status: spec committed; workers launching.
 - BRANCH RULE: teammate (balausa-2007) does Assignment 8 frontend auth on `main`. ALL v2 work stays on branch `v2`; never push/merge v2 into main. After her submission, merge main into v2 keeping her commits. Deploy from v2.
 - User asked: Google SSO, defense deck (frontend-slides, stages per week), client/teacher audit+refine loop. Budget: Claude full 5h window, Codex to 50% weekly, agy any.
 - Google OIDC backend DONE (2026-12-02): /auth/config and /auth/google; migration 6a8b9c0d1e22 on 5d275d99ea11. 109 pytest tests pass on capsules_test_c; populated downgrade/re-upgrade passes; pip check passes. No frontend changes. GOOGLE_CLIENT_ID required to enable sign-in.
+- Frontend merged (a9fb7e4), SSO merged (c30e1f1). Design audit verdict: REDESIGN visual layer (postal/airmail concept) by Claude worker; backend review 14 findings -> Codex fix worker. Dev server: uvicorn :8000 on capsules_dev, seed/shots scripts in scratchpad.
