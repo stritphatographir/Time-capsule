@@ -77,3 +77,11 @@ class TokenOut(CamelModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"
     user: UserOut
+
+
+class GoogleLogin(CamelModel):
+    credential: str = Field(min_length=1, max_length=16384)
+
+
+class AuthConfig(CamelModel):
+    google_client_id: str | None

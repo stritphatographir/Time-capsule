@@ -1,3 +1,4 @@
+import os
 from typing import Annotated
 
 from fastapi import APIRouter, File, UploadFile, status
@@ -5,7 +6,7 @@ from fastapi import APIRouter, File, UploadFile, status
 from app.auth import CurrentUser
 from app.database import DB
 from app.schemas.errors import ErrorResponse
-from app.schemas.user import ProfileUpdate, TokenOut, UserLogin, UserOut, UserRegister
+from app.schemas.user import AuthConfig, GoogleLogin, ProfileUpdate, TokenOut, UserLogin, UserOut, UserRegister
 from app.services import auth_service, media_service
 
 router = APIRouter(
@@ -55,3 +56,14 @@ def update_me(db: DB, user: CurrentUser, payload: ProfileUpdate):
 @router.post("/me/avatar", response_model=UserOut)
 def upload_avatar(db: DB, user: CurrentUser, file: Annotated[UploadFile, File()]):
     return media_service.save_avatar(db, user, file)
+
+
+@router.get("/config", response_model=AuthConfig)
+def config():
+    return {"google_client_id": os.getenv("GOOGLE_CLIENT_ID") or None}
+
+
+@router.post("/google", response_model=TokenOut, responses={401: {"model": ErrorResponse}, 503: {"model": ErrorResponse}})
+def google_login(db: DB, payload: GoogleLogin):
+    token, user = auth_service.login_google(db, payload.credential)
+    return {"access_token": token, "user": user}

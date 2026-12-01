@@ -1,6 +1,12 @@
+import os
+import re
 from functools import lru_cache
 
-from sqlalchemy import or_, select
+from google.auth.transport.requests import Request
+from google.oauth2 import id_token
+from fastapi import HTTPException
+
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -37,8 +43,8 @@ def register_user(db: Session, payload: UserRegister) -> User:
 
 def login_user(db: Session, payload: UserLogin) -> tuple[str, User]:
     user = db.scalar(select(User).where(or_(User.email == payload.login, User.username == payload.login)))
-    ok = verify_password(payload.password, user.password_hash if user else _dummy_hash())
-    if user is None or not ok:
+    ok = verify_password(payload.password, user.password_hash if user and user.password_hash else _dummy_hash())
+    if user is None or not user.password_hash or not ok:
         # Одно и то же сообщение для неверного логина и неверного пароля.
         raise InvalidCredentialsError("Incorrect login or password.")
     return create_access_token(user.id), user
@@ -49,3 +55,48 @@ def update_profile(db, user, payload):
         setattr(user, field, value)
     db.commit()
     return user
+
+
+def login_google(db: Session, credential: str) -> tuple[str, User]:
+    client_id = os.getenv("GOOGLE_CLIENT_ID")
+    if not client_id:
+        raise HTTPException(status_code=503, detail="Google sign-in is not configured.")
+    try:
+        claims = id_token.verify_oauth2_token(credential, Request(), audience=client_id)
+        if (claims.get("iss") not in ("accounts.google.com", "https://accounts.google.com")
+                or claims.get("email_verified") is not True
+                or not isinstance(claims.get("sub"), str) or not claims["sub"]
+                or len(claims["sub"]) > 255
+                or not isinstance(claims.get("email"), str)
+                or "@" not in claims["email"] or len(claims["email"]) > 254):
+            raise ValueError("Invalid Google claims")
+    except ValueError:
+        raise InvalidCredentialsError("Invalid Google credential.") from None
+    subject, email = claims["sub"], claims["email"].lower()
+    user = db.scalar(select(User).where(User.google_sub == subject))
+    if user is None:
+        user = db.scalar(select(User).where(func.lower(User.email) == email))
+        if user is not None:
+            if user.google_sub is not None:
+                raise InvalidCredentialsError("Invalid Google credential.")
+            user.google_sub = subject
+        else:
+            base = re.sub(r"[^a-z0-9_]", "", email.split("@", 1)[0])[:30]
+            if len(base) < 3:
+                base = (base + "user")[:30]
+            username, suffix = base, 0
+            while db.scalar(select(User.id).where(func.lower(User.username) == username)) is not None:
+                suffix += 1
+                tail = str(suffix)
+                username = base[:30 - len(tail)] + tail
+            name = claims.get("name")
+            user = User(email=email, username=username, google_sub=subject,
+                        display_name=name[:100] if isinstance(name, str) and name else None,
+                        password_hash=None, role="user", created_at=utcnow())
+            db.add(user)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise DuplicateUserError("This email or username is already registered.") from None
+    return create_access_token(user.id), user
