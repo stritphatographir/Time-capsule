@@ -28,7 +28,7 @@ defaults unless this is a new database. Editing these settings or the password
 does not change an existing database; use PostgreSQL administration commands.
 
 The app listens at `127.0.0.1:8010`. Set APP_PORT to change it. The website is
-`https://timecapsule.ailab-sdu.com/app/`. `/` returns API metadata; it does not
+`https://time-capsule.ailab-sdu.com/app/`. `/` returns API metadata; it does not
 redirect. `/healthz` returns an API health response. It does not probe the database.
 Compose waits for PostgreSQL before starting migrations. MEDIA_DIR is fixed to
 `/data/media` in the container. ACCESS_TOKEN_MINUTES sets token life. CORS_ORIGINS
@@ -44,7 +44,7 @@ the final catch-all in its config (usually `/etc/cloudflared/config.yml`):
 
 ```yaml
 ingress:
-  - hostname: timecapsule.ailab-sdu.com
+  - hostname: time-capsule.ailab-sdu.com
     service: http://localhost:8010
   # Keep other existing hostname rules here.
   - service: http_status:404
@@ -52,7 +52,7 @@ ingress:
 
 ```sh
 cloudflared tunnel ingress validate
-cloudflared tunnel route dns <tunnel-name-or-id> timecapsule.ailab-sdu.com
+cloudflared tunnel route dns <tunnel-name-or-id> time-capsule.ailab-sdu.com
 sudo systemctl restart cloudflared
 ```
 
