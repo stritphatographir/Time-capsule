@@ -2,7 +2,7 @@ def test_fastapi_serves_the_frontend_and_keeps_the_api_routes(client):
     homepage = client.get("/app/")
     assert homepage.status_code == 200
     assert homepage.headers["Content-Type"].startswith("text/html")
-    assert 'href="create.html"' in homepage.text
+    assert 'href="signup.html?next=%2Fapp%2Fcreate.html"' in homepage.text
 
     for path in (
         "index.html", "login.html", "signup.html", "home.html", "dashboard.html",
