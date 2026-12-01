@@ -1,24 +1,18 @@
-import { errorText, requestApi, sendJson, setToken, token } from "./api.js";
+import { authConfig, errorText, safeNext, sendJson, setToken, token } from "./api.js";
 import { el, stamp } from "./ui.js";
 import "./nav.js";
 
 const form = document.querySelector("#auth-form");
-const next = new URLSearchParams(location.search).get("next");
-const allowed = /\/(?:home|create|capsule|feed|friends|profile|dashboard)\.html$/;
+// Only a same-origin page of this app is a valid place to return to.
+const next = safeNext(new URLSearchParams(location.search).get("next"));
 const registering = form.hasAttribute("data-register");
 
 function destination() {
-  if (!next) return "home.html";
-  try {
-    const url = new URL(next, location.href);
-    const directory = new URL(".", location.href).pathname;
-    if (url.origin === location.origin && allowed.test(url.pathname)
-        && url.pathname.slice(0, url.pathname.lastIndexOf("/") + 1) === directory) return url.href;
-  } catch {
-    // Fall back to the dashboard for malformed links.
-  }
-  return "home.html";
+  return next || "home.html";
 }
+
+// Already signed in with a live token: skip the form.
+if (token()) location.replace(destination());
 
 function signedIn(result) {
   setToken(result.accessToken);
@@ -30,12 +24,7 @@ async function googleSignIn() {
   const slot = document.querySelector("#google-signin");
   const target = document.querySelector("#google-button");
   const feedback = form.querySelector("[data-feedback]");
-  let config;
-  try {
-    config = await requestApi("/auth/config", { auth: false });
-  } catch {
-    return;
-  }
+  const config = await authConfig();
   if (!config?.googleClientId) return;
   const script = document.createElement("script");
   script.src = "https://accounts.google.com/gsi/client";
@@ -82,15 +71,36 @@ function stampArt() {
   art.append(el("p", "auth-art-caption", "Sealed, ready, opened."));
 }
 
-if (token()) location.replace(destination());
 document.querySelector("[data-auth-link]").search = next ? new URLSearchParams({ next }) : "";
 stampArt();
 googleSignIn();
 
+/* Server-side field errors sit under their own field and are announced. */
+function showFieldErrors(fields = []) {
+  form.querySelectorAll(".field-error[data-for]").forEach((node) => node.remove());
+  form.querySelectorAll("[aria-invalid]").forEach((input) => input.removeAttribute("aria-invalid"));
+  let first = null;
+  for (const { field, message } of fields) {
+    const input = form.elements[String(field).replace(/^body\./, "")];
+    if (!input?.closest) continue;
+    const error = el("p", "field-error", message);
+    error.dataset.for = input.name;
+    error.id = `${input.name}-error`;
+    error.setAttribute("role", "alert");
+    input.closest("label").after(error);
+    input.setAttribute("aria-invalid", "true");
+    input.setAttribute("aria-errormessage", error.id);
+    first ??= input;
+  }
+  first?.focus();
+  return Boolean(first);
+}
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const submit = form.querySelector("button");
+  const submit = form.querySelector('button[type="submit"]');
   const feedback = form.querySelector("[data-feedback]");
+  showFieldErrors();
   const values = Object.fromEntries(new FormData(form));
   const auth = { auth: false };
   submit.disabled = true;
@@ -112,7 +122,7 @@ form.addEventListener("submit", async (event) => {
       return;
     }
   } catch (error) {
-    feedback.textContent = errorText(error);
+    feedback.textContent = showFieldErrors(error.fields) ? error.message : errorText(error);
   } finally {
     submit.disabled = false;
   }

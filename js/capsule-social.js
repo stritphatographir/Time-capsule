@@ -1,5 +1,5 @@
-import { errorText, requestApi, sendJson, token, uploadFile } from "./api.js";
-import { MAX_MEDIA_BYTES, PHOTO_TYPES } from "./attachments.js";
+import { currentUser, errorText, requestApi, sendJson, token, uploadFile } from "./api.js";
+import { ACCEPTED_TYPES, attachmentPicker, filePicker } from "./attachments.js";
 import { avatar, button, el, link, nameOf, profileUrl, showList, timeTag } from "./ui.js";
 
 export const REACTIONS = [["heart", "❤️", "Heart"], ["tear", "😢", "Tear"], ["laugh", "😂", "Laugh"],
@@ -39,44 +39,59 @@ export function mediaGallery(items) {
 export function sealedMedia(capsule, path) {
   const section = el("section", "side-block");
   const count = el("p", "field-hint");
+  const room = () => 10 - (capsule.mediaCount || 0);
   const updateCount = () => {
     const n = capsule.mediaCount || 0;
     count.textContent = !n ? "No photos or recordings inside yet" : n === 1 ? "1 sealed attachment" : `${n} sealed attachments`;
   };
   updateCount();
   section.append(el("h2", "", "Photos and recordings"), count);
-  if (!["owner", "contributor"].includes(capsule.myRole) || capsule.mediaCount >= 10) return section;
+  if (!["owner", "contributor"].includes(capsule.myRole) || room() <= 0) return section;
+
+  // The same picker and voice recorder as the composer.
   const form = el("form", "stack attach-form");
-  const label = el("label", "", "Add a photo or audio file");
-  const input = el("input");
-  input.type = "file";
-  input.accept = [...PHOTO_TYPES, "audio/webm", "audio/mpeg", "audio/mp4", "audio/ogg"].join(",");
-  input.required = true;
-  label.append(input);
-  const submit = el("button", "button button-secondary", "Add attachment");
-  const feedback = el("p", "status-line");
-  feedback.setAttribute("role", "status");
-  form.append(label, submit);
-  section.append(form, feedback);
+  const actions = el("div", "attach-actions");
+  const photos = filePicker(`sealed-photos-${capsule.id.replace(/\W/g, "")}`, "Add photos or audio", { accept: ACCEPTED_TYPES.join(",") });
+  const record = el("button", "button button-secondary", "Record voice memo");
+  record.type = "button";
+  actions.append(photos.label, record);
+  const status = el("p", "status-line");
+  status.setAttribute("role", "status");
+  const list = el("ul", "attachment-list");
+  const submit = el("button", "button", "Seal attachments inside");
+  submit.type = "submit";
+  submit.hidden = true;
+  form.append(actions, el("p", "field-hint", "Up to 10 attachments in all, 10 MB each. They stay sealed until the capsule opens."), status, list, submit);
+  section.append(form);
+  const picker = attachmentPicker({ photos: photos.input, record, status, list, limit: room(), extraTypes: ["audio/mpeg"] });
+  new MutationObserver(() => { submit.hidden = !picker.files.length; }).observe(list, { childList: true });
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const file = input.files[0];
-    if (!file || file.size > MAX_MEDIA_BYTES) {
-      feedback.textContent = "Choose a file of up to 10 MB.";
+    if (picker.busy()) {
+      status.textContent = "Stop the recording before you seal it inside.";
       return;
     }
-    submit.disabled = input.disabled = true;
+    if (!picker.files.length || submit.disabled) return;
+    submit.disabled = true;
+    let sealed = 0;
     try {
-      await uploadFile(`${path}/media`, file);
-      capsule.mediaCount = (capsule.mediaCount || 0) + 1;
-      updateCount();
-      form.reset();
-      form.hidden = capsule.mediaCount >= 10;
-      feedback.textContent = "Attachment sealed.";
+      for (const { file } of [...picker.files]) {
+        status.textContent = `Sealing ${file.name}…`;
+        await uploadFile(`${path}/media`, file);
+        sealed += 1;
+        capsule.mediaCount = (capsule.mediaCount || 0) + 1;
+        updateCount();
+      }
+      picker.clear();
+      picker.setLimit(room());
+      form.hidden = room() <= 0;
+      status.textContent = sealed === 1 ? "Attachment sealed inside." : `${sealed} attachments sealed inside.`;
     } catch (error) {
-      feedback.textContent = errorText(error);
+      picker.files.splice(0, sealed);
+      status.textContent = `${sealed ? `${sealed} sealed, the rest didn’t upload. ` : ""}${errorText(error)}`;
     } finally {
-      submit.disabled = input.disabled = false;
+      submit.disabled = false;
     }
   });
   return section;
@@ -175,7 +190,7 @@ export function capsuleSocial(capsule, path) {
     }
     input.disabled = submit.disabled = false;
   }
-  requestApi("/auth/me").then((user) => { me = user; if (records.length) render(); }).catch(() => {});
+  currentUser().then((user) => { me = user; if (records.length) render(); }).catch(() => {});
   load();
   form.addEventListener("submit", async (event) => {
     event.preventDefault();

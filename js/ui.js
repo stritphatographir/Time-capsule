@@ -91,7 +91,10 @@ export function startTicker() {
     }
     for (const node of nodes) {
       const text = countdownText(node.dataset.countdown, node.dataset.style);
-      if (node.textContent !== text) node.textContent = text;
+      if (node.textContent === text) continue;
+      const grew = text.length !== node.textContent.length;
+      node.textContent = text;
+      if (grew && node.closest?.(".postmark")) fitArc(node.parentNode);
     }
   };
   run();
@@ -175,15 +178,47 @@ export function icon(name, className = "icon") {
 }
 
 /* Postmark: two rings, a word on the top arc, the date in the middle, a countdown on the bottom arc. */
+// Arc text that runs past the end of its path is cut off, so long words shrink to fit
+// a share of the arc instead: about 120 user units at the bottom, 80 at the top.
+const ARC_ROOM = { top: Math.PI * 38 * 0.66, bottom: Math.PI * 47 * 0.62 };
+function fitArc(text) {
+  if (!text?.isConnected || typeof text.getComputedTextLength !== "function") return;
+  text.style.fontSize = "";
+  const room = ARC_ROOM[text.dataset.arc];
+  let length = 0;
+  try {
+    length = text.getComputedTextLength();
+  } catch {
+    return;
+  }
+  if (!length || length <= room) return;
+  const size = parseFloat(getComputedStyle(text).fontSize) || 12;
+  text.style.fontSize = `${Math.max(6, size * room / length).toFixed(2)}px`;
+}
+function fitArcs(root = document) {
+  root.querySelectorAll?.(".postmark .pm-arc").forEach(fitArc);
+}
+// Measure after layout and again once the display font arrives.
+let fitQueued = false;
+function queueFit() {
+  if (fitQueued) return;
+  fitQueued = true;
+  requestAnimationFrame(() => {
+    fitQueued = false;
+    fitArcs();
+  });
+}
+document.fonts?.ready.then(() => fitArcs());
+
 let postmarkId = 0;
 export function postmark({ top, line1, line2, bottom, countdown, style = "short", className = "" }) {
   const id = `pm-${++postmarkId}`;
   const mark = svg("svg", { viewBox: "0 0 120 120", class: `postmark ${className}`.trim(), "aria-hidden": "true" });
   const topArc = svg("path", { id: `${id}-t`, d: "M 22 60 A 38 38 0 0 1 98 60", fill: "none" });
   const bottomArc = svg("path", { id: `${id}-b`, d: "M 13 60 A 47 47 0 0 0 107 60", fill: "none" });
-  const arcText = (ref, text, extra = {}) => svg("text", { class: "pm-arc" , ...extra },
+  const arcText = (ref, text, arc) => svg("text", { class: "pm-arc", "data-arc": arc },
     svg("textPath", { href: `#${ref}`, startOffset: "50%", "text-anchor": "middle" }, text));
-  const bottomText = arcText(`${id}-b`, bottom || "");
+  const bottomText = arcText(`${id}-b`, bottom || "", "bottom");
   if (countdown) {
     const path = bottomText.firstChild;
     path.dataset.countdown = countdown;
@@ -192,13 +227,16 @@ export function postmark({ top, line1, line2, bottom, countdown, style = "short"
   }
   mark.append(
     svg("defs", {}, topArc, bottomArc),
+    // A thin wash of paper keeps the ink readable where it crosses a stripe or a stamp.
+    svg("circle", { cx: 60, cy: 60, r: 58, class: "pm-backing" }),
     svg("circle", { cx: 60, cy: 60, r: 57, class: "pm-ring" }),
     svg("circle", { cx: 60, cy: 60, r: 52.5, class: "pm-ring pm-ring-thin" }),
-    arcText(`${id}-t`, top || ""),
+    arcText(`${id}-t`, top || "", "top"),
     bottomText,
     svg("text", { x: 60, y: line2 ? 59 : 68, class: "pm-day", "text-anchor": "middle" }, line1 || ""),
     svg("text", { x: 60, y: 81, class: "pm-year", "text-anchor": "middle" }, line2 || ""),
   );
+  queueFit();
   return mark;
 }
 
@@ -270,6 +308,50 @@ export function emptyState(text, action) {
   box.append(el("p", "", text));
   if (action) box.append(action);
   return box;
+}
+
+/* A polite status line for announcements, kept out of sight. */
+export function liveStatus(className = "visually-hidden") {
+  const node = el("p", className);
+  node.setAttribute("role", "status");
+  return node;
+}
+
+/* Toast: a short confirmation at the bottom of the screen, announced politely. */
+let toastTimer = null;
+export function toast(message) {
+  let node = document.querySelector(".toast");
+  if (!node) {
+    node = el("p", "toast");
+    node.setAttribute("role", "status");
+    document.body.append(node);
+  }
+  node.textContent = message;
+  node.classList.add("is-shown");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => node.classList.remove("is-shown"), 3200);
+}
+
+/* Confirm: a modal <dialog> that resolves true only when the reader confirms. */
+export function confirmDialog({ title, body, confirm = "Confirm", cancel = "Cancel", danger = false }) {
+  return new Promise((resolve) => {
+    const dialog = el("dialog", "confirm-dialog");
+    const heading = el("h2", "", title);
+    heading.id = `dialog-${Date.now()}`;
+    dialog.setAttribute("aria-labelledby", heading.id);
+    const actions = el("div", "action-row");
+    const no = button(cancel, () => dialog.close("cancel"));
+    const yes = button(confirm, () => dialog.close("confirm"), `button ${danger ? "button-danger" : "button-primary"}`);
+    actions.append(no, yes);
+    dialog.append(heading, el("p", "", body), actions);
+    dialog.addEventListener("close", () => {
+      resolve(dialog.returnValue === "confirm");
+      dialog.remove();
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+    no.focus();
+  });
 }
 
 export function showList(target, records, render, empty) {

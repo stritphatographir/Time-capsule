@@ -9,6 +9,7 @@ def test_fastapi_serves_the_frontend_and_keeps_the_api_routes(client):
         "create.html", "capsule.html", "feed.html", "friends.html", "profile.html",
         "css/styles.css", "css/tokens.css", "css/components.css", "css/pages.css",
         "img/favicon.svg", "js/api.js", "js/nav.js", "js/ui.js",
+        "js/legacy-demo.js", "js/capsule-owner.js", "js/attachments.js",
     ):
         assert client.get(f"/app/{path}").status_code == 200, path
     assert "0;url=home.html" in client.get("/app/dashboard.html").text
@@ -40,3 +41,13 @@ def test_local_live_server_keeps_access_to_the_api(client):
     )
     assert response.status_code == 200
     assert response.headers["Access-Control-Allow-Origin"] == origin
+
+
+def test_signed_out_landing_sends_new_writers_through_sign_up(client):
+    homepage = client.get("/app/").text
+    assert 'href="signup.html?next=%2Fapp%2Fcreate.html"' in homepage
+
+
+def test_auth_forms_submit_explicitly(client):
+    for page in ("login.html", "signup.html"):
+        assert '<button type="submit"' in client.get(f"/app/{page}").text, page

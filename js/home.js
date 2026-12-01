@@ -1,52 +1,64 @@
-import { applyLock, getBrowserCapsules, getServerCapsules, requestApi, requireAuth } from "./api.js";
+import { currentUser, getServerCapsules, requestApi, requireAuth } from "./api.js";
+import { applyLock, DEMO_CAPSULE_ID, getBrowserCapsules } from "./legacy-demo.js";
 import {
-  avatar, capsuleRow, capsuleUrl, countdownText, dateLabel, el, emptyState, link, nameOf, showList, stamp, startTicker,
+  avatar, capsuleRow, capsuleUrl, countdownText, dateLabel, el, emptyState, envelope, link, nameOf, showList, stamp, startTicker,
 } from "./ui.js";
 import "./nav.js";
 
 const $ = (id) => document.getElementById(id);
 const archiveQuery = $("archive-query");
-const archiveStatus = $("archive-status");
+const statusSelect = $("archive-status");
 const archive = $("archive");
+const archiveAnnouncer = $("archive-results");
 const params = new URLSearchParams(location.search);
 archiveQuery.value = params.get("q") || "";
 const statusParam = params.get("status");
-if (["sealed", "ready", "opened"].includes(statusParam)) archiveStatus.value = statusParam;
+if (["sealed", "ready", "opened"].includes(statusParam)) statusSelect.value = statusParam;
 const byOpening = (a, b) => Date.parse(a.openAt) - Date.parse(b.openAt);
 const isServer = (capsule) => String(capsule.id).startsWith("api:");
 const hrefFor = (capsule) => isServer(capsule) ? capsuleUrl(capsule.id) : `capsule.html?id=${encodeURIComponent(capsule.id)}`;
 const localRow = (capsule) => capsuleRow(capsule, hrefFor(capsule));
+const fromSomeoneElse = (capsule) => capsule.owner && capsule.myRole && capsule.myRole !== "owner";
 const IN_TRANSIT_LIMIT = 8;
 
-function showArchive(records) {
+function showArchive(records, announce = false) {
   const search = archiveQuery.value.trim().toLowerCase();
-  const status = archiveStatus.value;
+  const status = statusSelect.value;
   const filtered = records.filter((capsule) => capsule.title.toLowerCase().includes(search)
     && (!status || capsule.status === status));
   const empty = records.length
     ? "No capsules match. Clear the search or pick another status."
     : emptyState("Every capsule you seal lands here, sealed or opened.", link("Start your first capsule", "create.html"));
+  $("archive-filters").hidden = !records.length;
   showList(archive, filtered, localRow, empty);
+  if (announce && archiveAnnouncer) {
+    archiveAnnouncer.textContent = filtered.length === 1 ? "1 capsule matches." : `${filtered.length} capsules match.`;
+  }
 }
 
 function updateArchive(records) {
   const url = new URL(location.href);
-  for (const [key, value] of [["q", archiveQuery.value.trim()], ["status", archiveStatus.value]]) {
+  for (const [key, value] of [["q", archiveQuery.value.trim()], ["status", statusSelect.value]]) {
     if (value) url.searchParams.set(key, value);
     else url.searchParams.delete(key);
   }
   history.replaceState(null, "", url);
-  showArchive(records);
+  showArchive(records, true);
 }
 
 function readyCard(capsule) {
   const card = el("article", "ready-card");
   const body = el("div", "ready-body");
   const title = el("h3", "", capsule.title);
-  const from = capsule.owner && capsule.myRole !== "owner" ? `From ${nameOf(capsule.owner)}. ` : "";
-  body.append(title, el("p", "ready-meta", `${from}Sealed ${dateLabel(capsule.createdAt)}, ready since ${dateLabel(capsule.openAt)}.`),
+  body.append(title);
+  if (fromSomeoneElse(capsule)) {
+    const from = el("p", "ready-from");
+    from.append(avatar(capsule.owner, "sm"), "From ", el("strong", "", nameOf(capsule.owner)));
+    body.append(from);
+  }
+  body.append(el("p", "ready-meta", `Sealed ${dateLabel(capsule.createdAt)}, ready since ${dateLabel(capsule.openAt)}.`),
     link("Break the seal", hrefFor(capsule), "button button-primary"));
-  card.append(stamp(capsule, { href: hrefFor(capsule), size: "lg", from: null }), body);
+  card.append(stamp(capsule, { href: hrefFor(capsule), size: "lg", from: fromSomeoneElse(capsule) ? capsule.owner : null }), body);
   return card;
 }
 
@@ -92,18 +104,68 @@ function stats(data) {
   }
 }
 
-function greet(user) {
+function greet(user, welcome = false) {
   const hour = new Date().getHours();
   const part = hour < 5 ? "Good night" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  $("greeting").textContent = `${part}, ${nameOf(user).split(" ")[0]}`;
+  const first = nameOf(user).split(" ")[0];
+  $("greeting").textContent = welcome ? `Welcome, ${first}` : `${part}, ${first}`;
 }
 
-function dashboard() {
-  requestApi("/auth/me").then(greet).catch(() => {});
+/* A new account with nothing sealed and nothing received: show the way in, not a wall of zeroes. */
+function onboarding() {
+  for (const id of ["stats", "ready-section", "soon-section", "inbox-section", "archive-section"]) $(id).hidden = true;
+  $("next-open").textContent = "Nothing sealed yet. Your first letter takes about five minutes.";
+  currentUser().then((user) => greet(user, true)).catch(() => {});
+  const box = $("welcome");
+  const art = el("div", "welcome-art");
+  const opens = new Date();
+  opens.setFullYear(opens.getFullYear() + 1);
+  art.append(envelope({ title: "Me, one year on", status: "sealed", openAt: opens.toISOString() }, {
+    to: "Future you", from: "Sealed today",
+  }));
+  const copy = el("div", "welcome-copy");
+  const heading = el("h2", "", "Write to the person you’ll be next year");
+  heading.id = "welcome-title";
+  const steps = el("ol", "welcome-steps");
+  for (const [title, text] of [
+    ["Write it", "A letter, a prediction, a song, a photo or a voice memo."],
+    ["Pick the day", "Tomorrow, your birthday, or five years from now."],
+    ["Wait for the stamp", "Nobody can read it until then, not even you."],
+  ]) {
+    const item = el("li");
+    item.append(el("strong", "", title), el("span", "", text));
+    steps.append(item);
+  }
+  const actions = el("div", "action-row");
+  actions.append(link("Write your first capsule", "create.html", "button button-primary"),
+    link("See an example", `capsule.html?id=${DEMO_CAPSULE_ID}`, "button button-secondary"));
+  const friends = el("p", "welcome-aside");
+  friends.append("Writing with someone? ", link("Find your friends", "friends.html"), " and send capsules to each other.");
+  copy.append(heading, steps, actions, friends);
+  box.append(art, copy);
+  box.hidden = false;
+  startTicker();
+}
 
-  getServerCapsules().then((mine) => {
-    const records = [...mine, ...getBrowserCapsules().map(applyLock)];
-    const ready = records.filter((capsule) => capsule.status === "ready").sort(byOpening);
+async function dashboard() {
+  const [mineResult, inboxResult, statsResult] = await Promise.allSettled([
+    getServerCapsules(), getServerCapsules("inbox"), requestApi("/me/stats"),
+  ]);
+  const mine = mineResult.status === "fulfilled" ? mineResult.value : null;
+  const inbox = inboxResult.status === "fulfilled"
+    ? inboxResult.value.filter((capsule) => ["recipient", "contributor"].includes(capsule.myRole)) : null;
+  const records = mine ? [...mine, ...getBrowserCapsules().map(applyLock)] : null;
+
+  if (records && inbox && !records.length && !inbox.length) {
+    onboarding();
+    return;
+  }
+  currentUser().then((user) => greet(user)).catch(() => {});
+
+  if (records) {
+    // Capsules addressed to me that are ready wait here too, next to my own.
+    const readyInbox = (inbox || []).filter((capsule) => capsule.status === "ready" && capsule.myRole === "recipient");
+    const ready = [...records.filter((capsule) => capsule.status === "ready"), ...readyInbox].sort(byOpening);
     $("ready-section").hidden = !ready.length;
     showList($("ready"), ready, readyCard, "");
     const sealed = records.filter((capsule) => capsule.status === "sealed").sort((a, b) =>
@@ -116,19 +178,20 @@ function dashboard() {
     }
     showArchive(records);
     archiveQuery.addEventListener("input", () => updateArchive(records));
-    archiveStatus.addEventListener("change", () => updateArchive(records));
-    startTicker();
-  }).catch((error) => {
-    for (const id of ["soon", "archive"]) $(id).textContent = `Couldn’t load your capsules. ${error.message} Reload the page to try again.`;
-  });
+    statusSelect.addEventListener("change", () => updateArchive(records));
+    if (statsResult.status === "fulfilled" && inbox) statsResult.value.ready = ready.length;
+  } else {
+    for (const id of ["soon", "archive"]) $(id).textContent = `Couldn’t load your capsules. ${mineResult.reason.message} Reload the page to try again.`;
+  }
 
-  getServerCapsules("inbox").then((records) => {
-    showList($("inbox"), records.filter((capsule) => ["recipient", "contributor"].includes(capsule.myRole)),
-      inboxRow, emptyState("When a friend sends you a capsule or asks you to add a note, it arrives here.", link("Find friends", "friends.html")));
-    startTicker();
-  }).catch((error) => { $("inbox").textContent = `Couldn’t load your inbox. ${error.message}`; });
+  if (inbox) {
+    showList($("inbox"), inbox, inboxRow,
+      emptyState("When a friend sends you a capsule or asks you to add a note, it arrives here.", link("Find friends", "friends.html")));
+  } else $("inbox").textContent = `Couldn’t load your inbox. ${inboxResult.reason.message}`;
 
-  requestApi("/me/stats").then(stats).catch((error) => { $("stats").textContent = `Capsule stats are unavailable. ${error.message}`; });
+  if (statsResult.status === "fulfilled") stats(statsResult.value);
+  else $("stats").textContent = `Capsule stats are unavailable. ${statsResult.reason.message}`;
+  startTicker();
 }
 
 if (requireAuth()) dashboard();

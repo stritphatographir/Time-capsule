@@ -1,4 +1,4 @@
-import { errorText, requestApi, requireAuth, sendJson } from "./api.js";
+import { currentUser, errorText, requestApi, requireAuth, sendJson } from "./api.js";
 import { button, el, emptyState, person, showList, timeTag } from "./ui.js";
 import "./nav.js";
 
@@ -81,6 +81,8 @@ async function load() {
     "You haven’t sent any requests that are still waiting.");
     friendData = { friends: friends.value || [], incoming, outgoing };
     $("incoming-title").textContent = incoming.length ? `Requests for you (${incoming.length})` : "Requests for you";
+    // On a phone the requests column comes first only when someone is waiting for an answer.
+    document.querySelector(".friends-layout").classList.toggle("has-incoming", incoming.length > 0);
   } else {
     $("incoming").textContent = $("outgoing").textContent = `Couldn’t load requests. ${requests.reason.message}`;
   }
@@ -88,7 +90,7 @@ async function load() {
 }
 
 if (requireAuth()) {
-  requestApi("/auth/me").then((user) => { self = user; if (people.length) showSearch(); }).catch(() => {});
+  currentUser().then((user) => { self = user; if (people.length) showSearch(); }).catch(() => {});
   load();
   search.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -101,6 +103,7 @@ if (requireAuth()) {
     try {
       people = await requestApi(`/users/search?${new URLSearchParams({ q })}`);
       showSearch();
+      feedback.textContent = people.length === 1 ? "1 person found." : `${people.length || "No"} people found.`;
     } catch (error) {
       people = [];
       searchResults.textContent = `Couldn’t search for people. ${error.message}`;

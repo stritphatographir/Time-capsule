@@ -48,14 +48,14 @@
             <input id="song-query" type="search" placeholder="Song or artist" aria-label="Search for a song" autocomplete="off">
             <button type="button" id="song-search-button" class="button button-secondary">Search</button>
           </div>
-          <p id="song-status" class="status-line" aria-live="polite"></p>
+          <p id="song-status" class="status-line" role="status"></p>
           <ul id="song-results" class="song-results"></ul>
-          <div id="selected-song" class="song-card selected-song" aria-live="polite" hidden></div>
+          <div id="selected-song" class="song-card selected-song" hidden></div>
         </fieldset>
         <fieldset class="panel-box">
           <legend>Photos and a voice memo</legend>
           <div class="attach-actions">
-            <label class="file-pick">Add photos <input id="photos" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
+            <label class="file-pick button button-secondary" for="photos"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16v13H4zM4 16l5-5 4 4 2-2 5 5M15.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3"/></svg><span>Add photos</span><input id="photos" class="file-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
             <button id="record" type="button" class="button button-secondary">Record voice memo</button>
           </div>
           <p class="field-hint">Up to 10 attachments, 10 MB each.</p>
@@ -73,7 +73,7 @@
         </div>
         <fieldset class="panel-box">
           <legend>Who is it for?</legend>
-          <div id="delivery" role="status"><p class="loading">Loading friends…</p></div>
+          <div id="delivery"><p class="loading">Loading friends…</p></div>
         </fieldset>
         <div class="panel-box">
           <label>Who can read it after it opens?

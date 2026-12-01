@@ -1,22 +1,29 @@
-import { DEMO_CAPSULE_ID, getCapsule, isApiCapsuleId, loginUrl, openCapsule, saveReflection, songStoreUrl, submitCapsuleNote, token } from "./api.js";
+import {
+  currentUser, getCapsule, isApiCapsuleId, loginUrl, openCapsule, saveReflection, songStoreUrl, submitCapsuleNote, token,
+} from "./api.js";
+import { DEMO_CAPSULE_ID, getDemoCapsule, openDemoCapsule } from "./legacy-demo.js";
 import { capsuleSocial, mediaGallery, sealedMedia } from "./capsule-social.js";
+import { ownerBar } from "./capsule-owner.js";
 import { holdToBreak, playBreak, soundToggle, waxSeal } from "./seal-break.js";
 import {
-  avatarStack, button, el, envelope, icon, link, nameOf, postmarkDate, profileUrl, splitTime, stamp, startTicker,
+  avatar, button, el, envelope, icon, link, nameOf, postmarkDate, profileUrl, splitTime, stamp, startTicker,
 } from "./ui.js";
 import "./nav.js";
 
 const stage = document.getElementById("stage");
 const historyBox = document.getElementById("history");
+const announcer = document.getElementById("capsule-status");
 
 const params = new URLSearchParams(window.location.search);
 const capsuleId = params.get("id");
-const signedIn = Boolean(token());
+// Re-checked after loading: a stale token is cleared and the page falls back to the public view.
+let signedIn = Boolean(token());
 const backLink = document.querySelector("#capsule-back");
-if (signedIn) {
-  backLink.href = "home.html";
-  backLink.textContent = "Back to your capsules";
+function syncBackLink() {
+  backLink.href = signedIn ? "home.html" : "index.html";
+  backLink.textContent = signedIn ? "Back to your capsules" : "Back to Time Capsule";
 }
+syncBackLink();
 
 // У примеров таймер можно ускорить для показа. Для сохранённых капсул дату проверяет сервер.
 const demoSeconds = capsuleId === DEMO_CAPSULE_ID ? 10 : Number(params.get("demo")) || 0;
@@ -25,8 +32,12 @@ const demoOpenAt = demoSeconds > 0 && demoSeconds <= 3600
   : null;
 
 let capsule = null;
+let me = null;
 let timerId = null;
 let historyLoadedFor = null;
+
+const fetchCapsule = (id) => isApiCapsuleId(id) || /^[1-9]\d*$/.test(id) ? getCapsule(id) : getDemoCapsule(id, demoOpenAt);
+const breakOpen = (id) => isApiCapsuleId(id) ? openCapsule(id) : openDemoCapsule(id, demoOpenAt);
 
 function formatDate(iso) {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
@@ -47,6 +58,8 @@ function showMessage(kind, details) {
   clearInterval(timerId);
   stage.replaceChildren();
   historyBox.hidden = true;
+  document.title = kind === "loading" ? "Capsule | Time Capsule"
+    : kind === "not-found" ? "Capsule not found | Time Capsule" : "Couldn’t load the capsule | Time Capsule";
 
   const box = el("div", "status-panel");
 
@@ -83,11 +96,33 @@ const isOwner = () => !capsule.myRole || capsule.myRole === "owner";
 function author() {
   return capsule.owner && !isOwner() ? nameOf(capsule.owner) : null;
 }
+const firstName = (user) => nameOf(user).split(" ")[0];
+const isMe = (user) => Boolean(me && user && user.username === me.username);
+
+// "You and Dana K.", "You, Dana and 2 others"
+function listNames(names) {
+  const shown = names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} others`] : names;
+  return new Intl.ListFormat("en", { type: "conjunction" }).format(shown);
+}
+
+/** Who the envelope is addressed to: its recipients, or the writer's future self. */
+function addressee(current) {
+  const recipients = (current.members || []).filter((member) => member.role === "recipient" && member.user);
+  if (recipients.length) {
+    const names = recipients.map((member) => (isMe(member.user) ? "You" : nameOf(member.user)));
+    const you = names.indexOf("You");
+    if (you > 0) names.unshift(...names.splice(you, 1));
+    return listNames(names);
+  }
+  if (current.myRole === "recipient") return "You";
+  if (current.owner && !isOwner()) return `Future ${firstName(current.owner)}`;
+  return "Future you";
+}
 
 function metaText() {
   if (capsule.owner) {
     return isOwner() ? `You wrote this on ${formatDate(capsule.createdAt)}.`
-      : `From ${nameOf(capsule.owner)}. Written on ${formatDate(capsule.createdAt)}.`;
+      : `From ${nameOf(capsule.owner)}${nameOf(capsule.owner).endsWith(".") ? "" : "."} Written on ${formatDate(capsule.createdAt)}.`;
   }
   const count = capsule.recipientCount || 0;
   let recipients = recipientsText(count);
@@ -98,7 +133,7 @@ function metaText() {
 }
 
 function envelopeFor(current) {
-  const to = current.myRole === "recipient" ? "You" : current.owner && !isOwner() ? "You" : "Future you";
+  const to = addressee(current);
   const from = author() ? `From ${author()}` : `Sealed ${postmarkDate(current.createdAt)}`;
   const box = envelope(current, { to, from, greeting: author() ? "Dear friend," : "Dear future me," });
   box.querySelector(".env-flap").append(waxSeal());
@@ -110,13 +145,24 @@ function noteCountText(count) {
   return count === 1 ? "1 note inside" : `${count} notes inside`;
 }
 
+const ROLE_LABELS = { owner: "Sealed it", recipient: "Recipient", contributor: "Contributor" };
 function members() {
-  const people = (capsule.members || []).map((member) => member.user).filter(Boolean);
-  if (capsule.owner) people.unshift(capsule.owner);
+  const people = (capsule.members || []).filter((member) => member.user)
+    .map((member) => [member.user, member.role]);
+  if (capsule.owner) people.unshift([capsule.owner, "owner"]);
   if (people.length < 2) return null;
-  const row = el("div", "member-row");
-  row.append(avatarStack(people), el("span", "field-hint", `${people.length} people share this capsule`));
-  return row;
+  const section = el("section", "side-block member-block");
+  const list = el("ul", "member-list");
+  for (const [user, role] of people) {
+    const item = el("li", "member");
+    const name = signedIn ? link(nameOf(user), profileUrl(user), "member-name") : el("span", "member-name", nameOf(user));
+    const names = el("span", "member-names");
+    names.append(name, el("span", `member-role is-${role}`, isMe(user) ? `${ROLE_LABELS[role]} (you)` : ROLE_LABELS[role]));
+    item.append(avatar(user, "sm"), names);
+    list.append(item);
+  }
+  section.append(el("h2", "", "Who’s in on it"), list);
+  return section;
 }
 
 /* ---------- Sealed ---------- */
@@ -228,9 +274,25 @@ function capsuleHead(kicker) {
   return head;
 }
 
+function ownerTools(state) {
+  if (!signedIn || capsule.myRole !== "owner" || !isApiCapsuleId(capsule.id)) return null;
+  return ownerBar(capsule, {
+    state,
+    onSaved(updated) {
+      capsule = { ...capsule, ...updated };
+      render();
+    },
+    onVisibility(visibility) {
+      capsule.visibility = visibility;
+    },
+  });
+}
+
 function renderSealed() {
   const page = el("article", "capsule-sealed");
   page.append(capsuleHead(author() ? `Sent by ${author()}` : "Sealed"));
+  const tools = ownerTools("sealed");
+  if (tools) page.append(tools);
   const layout = el("div", "sealed-layout");
   const art = el("div", "sealed-art");
   art.append(envelopeFor(capsule));
@@ -293,12 +355,13 @@ function renderReady({ replay = false } = {}) {
     section.append(control, hint, error, tools);
     const hold = holdToBreak(control, hint, async () => {
       error.hidden = true;
-      const opening = replay ? Promise.resolve(capsule) : openCapsule(capsule.id, demoOpenAt);
+      const opening = replay ? Promise.resolve(capsule) : breakOpen(capsule.id);
       try {
         capsule = await playBreak({ stage: section, opening, preview: letterPreview, reveal: (opened) => {
           capsule = opened;
           return renderOpened(true);
         } });
+        announcer.textContent = "The seal is broken. The letter is open.";
       } catch (failure) {
         error.textContent = `The seal didn’t break. ${failure.message}`;
         error.hidden = false;
@@ -309,6 +372,8 @@ function renderReady({ replay = false } = {}) {
     section.append(el("p", "stage-hint", "Only the person who sealed it or a recipient can break the seal. Check back soon."));
   }
   stage.append(section);
+  const tools = replay ? null : ownerTools("ready");
+  if (tools) stage.append(tools);
 }
 
 // While the letter slides out it already shows the opening words.
@@ -408,7 +473,8 @@ function buildReflection() {
   const pair = el("div", "then-now");
   if (capsule.prediction) {
     const then = el("div", "then-card");
-    then.append(el("h3", "", "What you predicted"), el("p", "handwritten", capsule.prediction));
+    const predicted = author() ? `What ${firstName(capsule.owner)} predicted` : "What you predicted";
+    then.append(el("h3", "", predicted), el("p", "handwritten", capsule.prediction));
     pair.append(then);
   }
   const now = el("div", "now-card");
@@ -502,7 +568,11 @@ function renderOpened(justOpened) {
   const by = el("p", "capsule-meta");
   words.append(title, el("p", "opened-line", openedLine()));
   if (capsule.owner && !isOwner()) {
-    by.append("From ", link(nameOf(capsule.owner), profileUrl(capsule.owner)), `. Written on ${formatDate(capsule.createdAt)}.`);
+    // Signed-out readers of a public capsule would only hit a login wall, so the name is plain text.
+    const name = signedIn ? link(nameOf(capsule.owner), profileUrl(capsule.owner)) : el("strong", "", nameOf(capsule.owner));
+    // "Amir T." already ends the sentence.
+    const stop = nameOf(capsule.owner).endsWith(".") ? "" : ".";
+    by.append("From ", name, `${stop} Written on ${formatDate(capsule.createdAt)}.`);
     words.append(by);
   } else if (!capsule.owner) {
     by.textContent = metaText();
@@ -517,6 +587,11 @@ function renderOpened(justOpened) {
   tools.append(replay, download);
   head.append(stampBox, words, tools);
   page.append(head);
+  const owner = ownerTools("opened");
+  if (owner) {
+    page.append(owner);
+    items.push(owner);
+  }
 
   const letter = el("div", "letter-sheet");
   const body = el("div", "letter");
@@ -558,7 +633,7 @@ function renderOpened(justOpened) {
       items.push(social);
       page.append(social);
     } else {
-      const signIn = el("a", "button button-secondary", "Log in to react or comment");
+      const signIn = el("a", "button button-secondary sign-in-prompt", "Log in to react or comment");
       signIn.href = loginUrl();
       items.push(signIn);
       page.append(signIn);
@@ -566,6 +641,7 @@ function renderOpened(justOpened) {
   }
   stage.append(page);
   if (!justOpened) title.focus({ preventScroll: true });
+  // "On this day" belongs to the opened letter; while sealed it would only distract.
   if (capsule.openAt) loadHistory();
 
   return {
@@ -584,6 +660,7 @@ function renderOpened(justOpened) {
 function replayOpening() {
   clearInterval(timerId);
   stage.replaceChildren();
+  historyBox.hidden = true;
   window.scrollTo({ top: 0, behavior: "instant" });
   renderReady({ replay: true });
   stage.querySelector(".break-button")?.focus();
@@ -592,16 +669,15 @@ function replayOpening() {
 function render() {
   clearInterval(timerId);
   stage.replaceChildren();
+  document.title = `${capsule.title} | Time Capsule`;
 
   if (capsule.status === "opened") {
     renderOpened(false);
-  } else if (capsule.status === "ready") {
-    renderReady();
   } else {
-    renderSealed();
+    historyBox.hidden = true;
+    if (capsule.status === "ready") renderReady();
+    else renderSealed();
   }
-
-  if (capsule.openAt) loadHistory();
 }
 
 function formatYear(year) {
@@ -692,7 +768,10 @@ async function loadCapsule(silent = false) {
   if (!silent) showMessage("loading");
 
   try {
-    const result = await getCapsule(capsuleId, demoOpenAt);
+    const [result, user] = await Promise.all([fetchCapsule(capsuleId), signedIn ? currentUser().catch(() => null) : null]);
+    me = user;
+    signedIn = Boolean(token());
+    syncBackLink();
     if (!result) {
       showMessage("not-found");
       return;
