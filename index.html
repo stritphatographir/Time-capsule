@@ -1,54 +1,49 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Time Capsule</title>
   <script src="js/theme.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=Newsreader:opsz,wght@6..72,500;6..72,700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600;6..72,700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="index.html" aria-current="page">Time Capsule</a>
-    <nav class="site-nav" aria-label="Main">
-      <a href="dashboard.html">Your capsules</a>
-      <a href="create.html">New capsule</a>
-      <button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false">Night mode</button>
-    </nav>
-  </header>
-
-  <main class="page">
-    <section class="hero">
+  <header id="site-header" class="site-header"></header>
+  <main id="main" class="page">
+    <section class="hero postal-hero">
       <div>
-        <h1>Write to the person you’ll be next year.</h1>
-        <p class="hero-lead">Seal a letter and a song in a capsule. It stays locked until the day you choose.</p>
+        <h1>Send a letter to the future.</h1>
+        <p class="hero-lead">Save a few words, a photo, or the sound of your voice. Seal them for yourself or someone you love, and choose the day they open.</p>
         <div class="hero-actions">
           <a class="button" href="create.html">Create a capsule</a>
-          <a class="button button-secondary" href="dashboard.html">Your capsules</a>
-          <a class="button button-secondary" href="capsule.html?id=demo">Try the 10-second demo</a>
+          <a class="quiet-link" href="capsule.html?id=demo">Try the 10-second demo</a>
         </div>
       </div>
-
-      <div class="seal" aria-hidden="true">
-        <span class="seal-half seal-left"></span>
-        <span class="seal-half seal-right"></span>
+      <div class="postal-art" aria-hidden="true">
+        <div class="postal-letter"><span>Dear future me,</span><i></i><i></i><i></i></div>
+        <div class="postal-envelope"><div class="wax-mark">TC</div></div>
       </div>
     </section>
-
-    <section class="glance" aria-label="Your capsules at a glance">
-      <p id="stats" class="glance-text" aria-live="polite">Loading your capsules…</p>
+    <section class="ledger">
+      <h2>How it works</h2>
+      <ol class="postal-steps">
+        <li><h3>Write something worth keeping</h3><p>Add a photo, a song, or a voice memo to your letter.</p></li>
+        <li><h3>Set the opening day</h3><p>Send it to your future self, choose friends, or ask them to add something before it opens.</p></li>
+        <li><h3>Break the seal</h3><p>Come back on the day you chose to read, listen, and write a reflection.</p></li>
+      </ol>
     </section>
-
-    <section id="letter-section" aria-labelledby="letter-title" hidden>
-      <h2 id="letter-title" class="section-title">A letter from the past</h2>
-      <div id="letter" class="past-letter" aria-live="polite"></div>
+    <section class="ledger">
+      <h2>What would you send?</h2>
+      <p>A letter for your next birthday, a recording for a child’s eighteenth, or a capsule your friends fill together before graduation.</p>
+    </section>
+    <section class="ledger">
+      <h2>Example letters</h2>
+      <div id="examples" class="example-grid" aria-live="polite">Loading example letters…</div>
     </section>
   </main>
-
-  <script src="js/api.js"></script>
-  <script src="js/home.js"></script>
+  <script type="module" src="js/landing.js"></script>
 </body>
 </html>

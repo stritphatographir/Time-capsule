@@ -1,3 +1,7 @@
+import { createCapsule, errorText, requestApi, requireAuth, searchSongsOnServer, uploadFile } from "./api.js";
+import { button, capsuleUrl, nameOf } from "./ui.js";
+import { attachmentPicker } from "./attachments.js";
+import "./nav.js";
 const form = document.getElementById("capsule-form");
 const titleInput = document.getElementById("title");
 const messageInput = document.getElementById("message");
@@ -54,6 +58,8 @@ function validate() {
 
   if (!openAtInput.value || !Number.isFinite(Date.parse(openAtInput.value))) {
     errors.openAt = "Choose when the capsule opens.";
+  } else if (Date.parse(openAtInput.value) < Date.now() + 60000) {
+    errors.openAt = "Choose a time at least one minute from now.";
   }
 
   return errors;
@@ -145,6 +151,7 @@ function chooseSong(song) {
   songResults.replaceChildren();
   setSongStatus("");
   renderSelectedSong();
+  selectedBox.querySelector("button").focus();
 }
 
 function renderSelectedSong() {
@@ -178,6 +185,7 @@ function renderSelectedSong() {
   remove.addEventListener("click", () => {
     selectedSong = null;
     renderSelectedSong();
+    songQuery.focus();
   });
 
   selectedBox.append(info, remove);
@@ -193,52 +201,201 @@ songQuery.addEventListener("keydown", (event) => {
   }
 });
 
-function showSaveError(error) {
-  const errors = {};
-  const otherErrors = [];
-  for (const { field, message } of error.fields || []) {
-    const name = field.replace(/^body\./, "");
-    if (["title", "message", "prediction", "openAt"].includes(name)) errors[name] = message;
-    else otherErrors.push(message);
-  }
-  if (error.code === "invalid_open_date") errors.openAt = error.message;
 
-  const focusedField = showErrors(errors);
-  if (focusedField && otherErrors.length === 0) return;
-  resultBox.textContent = otherErrors.join(" ") || error.message;
-  if (error.status === 403 && error.code !== "capsule_locked") {
-    resultBox.textContent = "The server refused the save request (403).";
-    const localForm = new URL("create.html", LOCAL_APP_URL);
-    if (window.location.origin !== localForm.origin) {
-      const link = el("a", "", "Open the local create page");
-      link.href = localForm.href;
-      link.target = "_blank";
-      link.rel = "noopener";
-      resultBox.append(" ", link, ".");
-    }
-  }
-  resultBox.hidden = false;
-  if (!focusedField) resultBox.focus();
+const $ = (id) => document.getElementById(id);
+const panels = [...document.querySelectorAll("[data-step]")];
+const markers = [...$("composer-steps").children];
+const back = $("previous");
+const next = $("advance");
+const finish = $("finish");
+const review = $("review");
+const attachments = attachmentPicker();
+const templates = [
+  ["Me in 1 year", "What do I hope I’ll thank myself for?", 1],
+  ["Me at 30", "What do I want to remember about this age?"],
+  ["New Year", "What would I carry into the next year?", 0],
+  ["Graduation", "Who helped me get here?"],
+  ["Wedding", "What do I hope we’ll still laugh about?"],
+  ["Baby’s 18th", "What do I want you to know about your first days?", 18],
+  ["Blank", "Start with an empty page."],
+];
+let step = 0;
+let saved = null;
+let remaining = [];
+
+function setStep(index) {
+  step = index;
+  panels.forEach((panel, position) => {
+    panel.hidden = position !== step;
+    if (position === step) markers[position].setAttribute("aria-current", "step");
+    else markers[position].removeAttribute("aria-current");
+  });
+  back.hidden = step === 0;
+  next.hidden = step === panels.length - 1;
+  next.textContent = step === 2 ? "Review capsule" : "Continue";
+  submitButton.hidden = step !== panels.length - 1;
 }
+
+for (const [title, prompt, years] of templates) {
+  const control = button(title, () => {
+    if (!titleInput.value && title !== "Blank") titleInput.value = title;
+    messageInput.placeholder = title === "Blank" ? "" : prompt;
+    if (!openAtInput.value && years !== undefined) {
+      const date = new Date();
+      if (years === 0) date.setFullYear(date.getFullYear() + 1, 0, 1);
+      else date.setFullYear(date.getFullYear() + years);
+      openAtInput.value = toLocalInputValue(date);
+    }
+    for (const other of $("templates").children) other.setAttribute("aria-pressed", String(other === control));
+  }, "template-choice");
+  const caption = el("span", "field-hint", prompt);
+  control.append(caption);
+  control.setAttribute("aria-pressed", "false");
+  $("templates").append(control);
+}
+
+function showDelivery(friends) {
+  const delivery = $("delivery");
+  delivery.removeAttribute("role");
+  delivery.replaceChildren(el("p", "field-hint", "Leave all boxes clear to seal this for yourself. Contributors can add notes and media before it opens."));
+  if (!friends.length) {
+    const action = el("a", "", "Find friends");
+    action.href = "friends.html";
+    delivery.append(action);
+  }
+  for (const friend of friends) {
+    const row = el("fieldset", "friend-choice");
+    row.append(el("legend", "", nameOf(friend)));
+    for (const [name, text] of [["recipient", "Recipient"], ["contributor", "Contributor"]]) {
+      const label = el("label", "check-line");
+      const input = el("input");
+      input.type = "checkbox";
+      input.name = name;
+      input.value = friend.username;
+      label.append(input, text);
+      row.append(label);
+      input.addEventListener("change", () => {
+        if (selected(name).length <= 20) return;
+        input.checked = false;
+        report("You can choose up to 20 recipients and 20 contributors.");
+      });
+    }
+    delivery.append(row);
+  }
+}
+
+const selected = (role) => new FormData(form).getAll(role);
+
+function payload() {
+  return {
+    title: titleInput.value.trim(),
+    message: messageInput.value.trim(),
+    prediction: $("prediction").value.trim() || null,
+    song: selectedSong,
+    openAt: new Date(openAtInput.value).toISOString(),
+    hideOpenDate: $("mystery").checked,
+    visibility: $("visibility").value,
+    recipientUsernames: selected("recipient"),
+    contributorUsernames: selected("contributor"),
+  };
+}
+
+function showReview() {
+  const data = payload();
+  review.replaceChildren(el("h3", "", data.title), el("p", "letter-body", data.message));
+  const lines = [
+    ["Opening day", new Date(data.openAt).toLocaleString() + (data.hideOpenDate ? " (hidden from others)" : "")],
+    ["Recipients", data.recipientUsernames.join(", ") || "None"],
+    ["Contributors", data.contributorUsernames.join(", ") || "None"],
+    ["Visibility", $("visibility").selectedOptions[0].textContent],
+    ["Attachments", attachments.files.length],
+  ];
+  if (data.song) lines.push(["Song", `${data.song.title} by ${data.song.artist}`]);
+  if (data.prediction) lines.push(["Prediction", data.prediction]);
+  const details = el("dl", "review-details");
+  for (const [label, value] of lines) details.append(el("dt", "", label), el("dd", "", value));
+  review.append(details);
+}
+
+function report(message) {
+  resultBox.textContent = message;
+  resultBox.hidden = !message;
+  if (message) resultBox.focus();
+}
+
+function move(index) {
+  report("");
+  setStep(index);
+  panels[step].querySelector("h2").focus();
+}
+
+next.addEventListener("click", () => {
+  if (step === 1 && attachments.busy()) {
+    report("Finish recording before you continue.");
+    return;
+  }
+  const { openAt, ...letterErrors } = validate();
+  if (step === 1 && showErrors(letterErrors)) return;
+  if (step === 2 && showErrors(openAt ? { openAt } : {})) return;
+  if (step === 2) showReview();
+  move(step + 1);
+});
+back.addEventListener("click", () => move(step - 1));
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (submitButton.disabled) return;
-  resultBox.hidden = true;
-  if (showErrors(validate())) return;
-
-  submitButton.disabled = true;
+  if (step !== 3 || submitButton.disabled) return;
+  if (!saved) {
+    const errors = validate();
+    if (Object.keys(errors).length) {
+      move(errors.title || errors.message ? 1 : 2);
+      showErrors(errors);
+      return;
+    }
+  }
+  submitButton.disabled = back.disabled = true;
+  report("");
   try {
-    const capsule = await createCapsule({
-      title: titleInput.value.trim(),
-      message: messageInput.value.trim(),
-      prediction: document.getElementById("prediction").value.trim() || null,
-      openAt: new Date(openAtInput.value).toISOString(),
-      song: selectedSong,
-    });
-    window.location.href = `capsule.html?id=${encodeURIComponent(capsule.id)}`;
+    if (!saved) {
+      saved = await createCapsule(payload());
+      remaining = attachments.files.map(({ file }) => file);
+      back.hidden = true;
+      finish.href = capsuleUrl(saved.id);
+    }
+    while (remaining.length) {
+      await uploadFile(`/capsules/${saved.id.slice(4)}/media`, remaining[0]);
+      remaining.shift();
+    }
+    $("composer-wax").classList.add("wax-pressed");
+    submitButton.textContent = "Capsule sealed";
+    const delay = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 560;
+    setTimeout(() => location.assign(finish.href), delay);
   } catch (error) {
-    showSaveError(error);
+    if (saved) {
+      report(`Your capsule is sealed. ${remaining.length} attachment(s) still need uploading. ${errorText(error)}`);
+      finish.hidden = false;
+      submitButton.textContent = "Retry attachments";
+    } else {
+      const errors = {};
+      for (const { field, message } of error.fields || []) {
+        const name = field.replace(/^body\./, "");
+        if (["title", "message", "prediction", "openAt"].includes(name)) errors[name] = message;
+      }
+      if (error.code === "invalid_open_date") errors.openAt = error.message;
+      if (Object.keys(errors).length) {
+        move(errors.title || errors.message || errors.prediction ? 1 : 2);
+        showErrors(errors);
+      }
+      if (!Object.keys(errors).length || (error.fields || []).length > Object.keys(errors).length) report(errorText(error));
+      back.disabled = false;
+    }
     submitButton.disabled = false;
   }
 });
+
+if (requireAuth()) {
+  setStep(0);
+  requestApi("/friends").then(showDelivery).catch((error) => {
+    $("delivery").textContent = `Couldn’t load friends. You can still seal a capsule for yourself. ${error.message}`;
+  });
+}

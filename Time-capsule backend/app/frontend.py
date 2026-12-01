@@ -7,7 +7,11 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-FRONTEND_FILES = {"index.html", "create.html", "dashboard.html", "capsule.html", "capsules.json"}
+FRONTEND_FILES = {
+    "index.html", "login.html", "signup.html", "home.html", "dashboard.html",
+    "create.html", "capsule.html", "feed.html", "friends.html", "profile.html",
+    "capsules.json",
+}
 
 router = APIRouter(prefix="/app", include_in_schema=False)
 

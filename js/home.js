@@ -1,165 +1,69 @@
-// Home page: a short summary of your capsules and a random letter from the past.
+import { applyLock, getBrowserCapsules, getServerCapsules, requestApi, requireAuth } from "./api.js";
+import { capsuleRow, el, showList } from "./ui.js";
+import "./nav.js";
 
-const statsBox = document.getElementById("stats");
-const letterSection = document.getElementById("letter-section");
-const letterBox = document.getElementById("letter");
+const $ = (id) => document.getElementById(id);
+const archiveQuery = $("archive-query");
+const archiveStatus = $("archive-status");
+const archive = $("archive");
+const params = new URLSearchParams(location.search);
+archiveQuery.value = params.get("q") || "";
+const statusParam = params.get("status");
+if (["sealed", "ready", "opened"].includes(statusParam)) archiveStatus.value = statusParam;
+const byOpening = (a, b) => Date.parse(a.openAt) - Date.parse(b.openAt);
+const localRow = (capsule) => String(capsule.id).startsWith("api:")
+  ? capsuleRow(capsule) : capsuleRow(capsule, `capsule.html?id=${encodeURIComponent(capsule.id)}`);
 
-let capsules = [];
-let lastLetterId = null; // чтобы «Another letter» не показывало то же письмо
-
-// ---------- Helpers ----------
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
+function showArchive(records) {
+  const search = archiveQuery.value.trim().toLowerCase();
+  const status = archiveStatus.value;
+  const filtered = records.filter((capsule) => capsule.title.toLowerCase().includes(search)
+    && (!status || capsule.status === status));
+  const empty = records.length ? "No capsules match these filters." : "Your sealed and opened capsules will appear here.";
+  showList(archive, filtered, localRow, empty);
 }
 
-function formatDate(iso) {
-  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-}
-
-function plural(n, word) {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
-}
-
-// «58 days», «5 hours», «12 minutes»
-function timeUntil(ms) {
-  const minutes = Math.floor(ms / 60000);
-  if (minutes < 1) return "less than a minute";
-  if (minutes < 60) return plural(minutes, "minute");
-  const hours = Math.floor(minutes / 60);
-  if (hours < 48) return plural(hours, "hour");
-  return plural(Math.floor(hours / 24), "day");
-}
-
-function excerpt(text, max = 240) {
-  const flat = text.replace(/\s+/g, " ").trim();
-  if (flat.length <= max) return flat;
-  const cut = flat.slice(0, max);
-  const end = cut.lastIndexOf(" ");
-  return (end > 0 ? cut.slice(0, end) : cut) + "…";
-}
-
-const capsuleLink = (id) => `capsule.html?id=${encodeURIComponent(id)}`;
-
-// ---------- Summary ----------
-
-function renderStats() {
-  statsBox.replaceChildren();
-
-  if (capsules.length === 0) {
-    statsBox.append("You have no capsules yet. The first one takes about two minutes to write.");
-    return;
+function updateArchive(records) {
+  const url = new URL(location.href);
+  for (const [key, value] of [["q", archiveQuery.value.trim()], ["status", archiveStatus.value]]) {
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
   }
-
-  const sealed = capsules
-    .filter((capsule) => capsule.status === "sealed")
-    .sort((a, b) => new Date(a.openAt) - new Date(b.openAt));
-  const ready = capsules.filter((capsule) => capsule.status === "ready");
-  const opened = capsules.filter((capsule) => capsule.status === "opened");
-
-  const readySummary = ready.length ? `, ${ready.length} ready to open,` : "";
-  statsBox.append(`You have ${plural(sealed.length, "sealed capsule")}${readySummary} and ${opened.length} opened. `);
-
-  if (ready.length > 0) {
-    const link = el("a", "", `“${ready[0].title}”`);
-    link.href = capsuleLink(ready[0].id);
-    statsBox.append("Ready to open ", link, ".");
-    return;
-  }
-
-  if (sealed.length === 0) {
-    statsBox.append("Everything is open. Time to write a new one.");
-    return;
-  }
-
-  const next = sealed[0];
-  const link = el("a", "", `“${next.title}”`);
-  link.href = capsuleLink(next.id);
-  statsBox.append("The next one, ", link, ` opens in ${timeUntil(new Date(next.openAt).getTime() - Date.now())}.`);
+  history.replaceState(null, "", url);
+  showArchive(records);
 }
 
-// ---------- Letter from the past ----------
+function dashboard() {
+  getServerCapsules().then((mine) => {
+    const records = [...mine, ...getBrowserCapsules().map(applyLock)];
+    showList($("ready"), records.filter((capsule) => capsule.status === "ready").sort(byOpening), localRow, "Nothing is ready to open.");
+    showList($("soon"), records.filter((capsule) => capsule.status === "sealed" && capsule.openAt)
+      .sort(byOpening).slice(0, 4), localRow, "No upcoming opening dates.");
+    showArchive(records);
+    archiveQuery.addEventListener("input", () => updateArchive(records));
+    archiveStatus.addEventListener("change", () => updateArchive(records));
+  }).catch((error) => {
+    for (const id of ["ready", "soon", "archive"]) $(id).textContent = `Couldn’t load your capsules. ${error.message}`;
+  });
 
-function pickLetter() {
-  const pool = capsules.filter((capsule) => capsule.status === "opened" && capsule.message);
-  const choices = pool.length > 1 ? pool.filter((c) => c.id !== lastLetterId) : pool;
-  const letter = choices[Math.floor(Math.random() * choices.length)];
-  return { letter, count: pool.length };
-}
+  getServerCapsules("inbox").then((records) => {
+    showList($("inbox"), records.filter((capsule) => ["recipient", "contributor"].includes(capsule.myRole)),
+      capsuleRowForInbox, "Capsules friends send you or invite you to fill will appear here.");
+  }).catch((error) => { $("inbox").textContent = `Couldn’t load your inbox. ${error.message}`; });
 
-function renderLetter(focusButton = false) {
-  letterSection.hidden = false;
-  letterBox.replaceChildren();
-
-  const { letter, count } = pickLetter();
-
-  if (!letter) {
-    if (capsules.some((capsule) => capsule.status === "ready")) {
-      letterBox.append(el("p", "letter-quote", "Break the seal on a ready capsule to read its letter."));
-      return;
+  requestApi("/me/stats").then((stats) => {
+    for (const [key, label] of [["sealed", "Sealed"], ["ready", "Ready"], ["opened", "Opened"], ["inbox", "In inbox"], ["friends", "Friends"]]) {
+      const item = el("div");
+      item.append(el("strong", "", stats[key]), el("span", "", label));
+      $("stats").append(item);
     }
-
-    const next = capsules
-      .filter((capsule) => capsule.status === "sealed")
-      .sort((a, b) => new Date(a.openAt) - new Date(b.openAt))[0];
-
-    letterBox.append(
-      el(
-        "p",
-        "letter-quote",
-        next
-          ? `No letters have arrived yet. The first one opens on ${formatDate(next.openAt)}.`
-          : "No letters have arrived yet. Write a capsule and it will appear here when it opens."
-      )
-    );
-    return;
-  }
-
-  lastLetterId = letter.id;
-
-  letterBox.append(el("p", "letter-quote", excerpt(letter.message)));
-  letterBox.append(el("p", "card-meta", `${letter.title}. Written on ${formatDate(letter.createdAt)}.`));
-
-  const actions = el("div", "letter-actions");
-  const read = el("a", "button", "Read the whole letter");
-  read.href = capsuleLink(letter.id);
-  actions.append(read);
-
-  if (count > 1) {
-    const another = el("button", "button button-secondary", "Another letter");
-    another.type = "button";
-    another.addEventListener("click", () => renderLetter(true));
-    actions.append(another);
-  }
-
-  letterBox.append(actions);
-
-  if (focusButton) {
-    const again = actions.querySelector("button");
-    if (again) again.focus();
-  }
+  }).catch((error) => { $("stats").textContent = `Capsule stats are unavailable. ${error.message}`; });
 }
 
-// ---------- Loading ----------
-
-async function load() {
-  statsBox.textContent = "Loading your capsules…";
-
-  try {
-    capsules = await getCapsules();
-    renderStats();
-    renderLetter();
-  } catch (error) {
-    letterSection.hidden = true;
-    statsBox.replaceChildren(`Couldn’t load your capsules. ${error.message} `);
-    const retry = el("button", "button button-secondary", "Try again");
-    retry.type = "button";
-    retry.addEventListener("click", load);
-    statsBox.append(retry);
-  }
+function capsuleRowForInbox(capsule) {
+  const row = capsuleRow(capsule);
+  row.append(el("small", "field-hint", capsule.myRole === "contributor" ? "Contributor" : "Recipient"));
+  return row;
 }
 
-load();
+if (requireAuth()) dashboard();

@@ -1,4 +1,3 @@
-const LOCAL_APP_URL = "http://127.0.0.1:8000/app/";
 const DEMO_CAPSULE_ID = "demo";
 const liveServerHost = window.location.hostname === "localhost" ? "localhost" : "127.0.0.1";
 const API_ORIGIN = window.location.pathname.startsWith("/app/")
@@ -14,13 +13,32 @@ class ApiError extends Error {
   }
 }
 
+const TOKEN_KEY = "time-capsule-token";
+const token = () => localStorage.getItem(TOKEN_KEY);
+const setToken = (value) => value ? localStorage.setItem(TOKEN_KEY, value) : localStorage.removeItem(TOKEN_KEY);
+
+function loginUrl() {
+  return `login.html?next=${encodeURIComponent(location.pathname + location.search + location.hash)}`;
+}
+
+function requireAuth() {
+  if (token()) return true;
+  location.replace(loginUrl());
+  return false;
+}
+
 async function requestApi(path, options = {}) {
+  const { auth = true, raw = false, ...init } = options;
+  const headers = new Headers(init.headers);
+  const accessToken = auth && token();
+  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
   let response;
   try {
     response = await fetch(API_ORIGIN + path, {
       cache: "no-store",
       signal: AbortSignal.timeout(10000),
-      ...options,
+      ...init,
+      headers,
     });
   } catch (error) {
     if (error.name === "TimeoutError") throw new Error("The Time Capsule API took too long to respond.");
@@ -28,10 +46,34 @@ async function requestApi(path, options = {}) {
   }
 
   if (!response.ok) {
+    if (response.status === 401 && auth && (!accessToken || accessToken === token())) {
+      setToken(null);
+      location.replace(loginUrl());
+    }
     const data = await response.json().catch(() => null);
     throw new ApiError(response, data?.error);
   }
-  return response.json();
+  if (raw) return response.blob();
+  return response.status === 204 ? null : response.json();
+}
+
+function sendJson(path, method, body, options) {
+  return requestApi(path, {
+    ...options,
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+function uploadFile(path, file) {
+  const body = new FormData();
+  body.append("file", file);
+  return requestApi(path, { method: "POST", body, signal: AbortSignal.timeout(60000) });
+}
+
+function errorText(error) {
+  return [error.message, ...(error.fields || []).map((field) => field.message)].filter(Boolean).join(" ");
 }
 
 function requestCapsules(path = "", options = {}) {
@@ -79,11 +121,11 @@ function apiCapsule(record) {
   return { ...record, id: `api:${record.id}` };
 }
 
-async function getServerCapsules() {
+async function getServerCapsules(scope = "mine") {
   const pageSize = 100;
   const all = [];
   for (let offset = 0; ; offset += pageSize) {
-    const page = await requestCapsules(`?limit=${pageSize}&offset=${offset}`);
+    const page = await requestCapsules(`?scope=${scope}&limit=${pageSize}&offset=${offset}`);
     all.push(...page.map(apiCapsule));
     if (page.length < pageSize) return all;
   }
@@ -126,14 +168,8 @@ function browserCapsuleStatus(capsule) {
 function applyLock(capsule) {
   const status = browserCapsuleStatus(capsule);
   if (status === "opened") return { ...capsule, status };
-  const { message, song, ...metadata } = capsule;
+  const { message, song, prediction, notes, media, ...metadata } = capsule;
   return { ...metadata, status };
-}
-
-async function getCapsules() {
-  const [examples, server] = await Promise.all([getExamples(), getServerCapsules()]);
-  const listedExamples = examples.filter((capsule) => capsule.id !== DEMO_CAPSULE_ID);
-  return [...listedExamples, ...getBrowserCapsules()].map(applyLock).concat(server);
 }
 
 async function findBrowserCapsule(id, demoOpenAt) {
@@ -147,18 +183,28 @@ async function findBrowserCapsule(id, demoOpenAt) {
 }
 
 async function getCapsule(id, demoOpenAt = null) {
-  if (isApiCapsuleId(id)) {
+  const browserCapsule = isApiCapsuleId(id) ? null : await findBrowserCapsule(id, demoOpenAt);
+  if (browserCapsule) return applyLock(browserCapsule);
+  if (isApiCapsuleId(id) || /^[1-9]\d*$/.test(id)) {
     try {
-      return apiCapsule(await requestCapsules(`/${id.slice(4)}`));
+      const number = id.replace(/^api:/, "");
+      const path = token() ? `/capsules/${number}` : `/public/capsules/${number}`;
+      return apiCapsule(await requestApi(path, { auth: Boolean(token()) }));
     } catch (error) {
       if (error.status === 404) return null;
       throw error;
     }
   }
 
-  const capsule = await findBrowserCapsule(id, demoOpenAt);
-  return capsule ? applyLock(capsule) : null;
+  return null;
 }
+
+export {
+  DEMO_CAPSULE_ID, apiCapsule, applyLock, createCapsule, errorText, getBrowserCapsules,
+  getCapsule, getExamples, getServerCapsules, isApiCapsuleId, loginUrl, openCapsule,
+  requestApi, requireAuth, saveReflection, searchSongsOnServer, sendJson, setToken,
+  songStoreUrl, submitCapsuleNote, token, uploadFile,
+};
 
 async function createCapsule(payload) {
   const record = await requestCapsules("", {
