@@ -6,3 +6,9 @@ __pycache__/
 # Здесь лежат локальные проверки, в том числе файлы с паролем тестовой базы.
 .verification/
 .env
+
+# Local dev artifacts
+.venv/
+.media-dev/
+.uvicorn-dev.log
+shots/
