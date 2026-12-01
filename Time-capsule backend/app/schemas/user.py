@@ -85,3 +85,4 @@ class GoogleLogin(CamelModel):
 
 class AuthConfig(CamelModel):
     google_client_id: str | None
+    min_lead_seconds: int

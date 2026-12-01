@@ -7,7 +7,7 @@ from app.auth import CurrentUser
 from app.database import DB
 from app.schemas.errors import ErrorResponse
 from app.schemas.user import AuthConfig, GoogleLogin, ProfileUpdate, TokenOut, UserLogin, UserOut, UserRegister
-from app.services import auth_service, media_service
+from app.services import auth_service, capsule_service, media_service
 
 router = APIRouter(
     prefix="/auth",
@@ -60,7 +60,10 @@ def upload_avatar(db: DB, user: CurrentUser, file: Annotated[UploadFile, File()]
 
 @router.get("/config", response_model=AuthConfig)
 def config():
-    return {"google_client_id": os.getenv("GOOGLE_CLIENT_ID") or None}
+    return {
+        "google_client_id": os.getenv("GOOGLE_CLIENT_ID") or None,
+        "min_lead_seconds": int(capsule_service.MIN_LEAD.total_seconds()),
+    }
 
 
 @router.post("/google", response_model=TokenOut, responses={401: {"model": ErrorResponse}, 503: {"model": ErrorResponse}})

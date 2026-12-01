@@ -34,15 +34,22 @@ install_frontend(app)
 
 @app.middleware("http")
 async def apply_request_policies(request: Request, call_next):
-    path = request.url.path
-    if request.method == "POST" and path.rstrip("/") in ("/auth/login", "/auth/register"):
+    path = request.url.path.rstrip("/")
+    if request.method == "POST" and path in ("/auth/login", "/auth/register", "/auth/google"):
         try:
             ip = client_ip(request)
-            request.app.state.auth_rate_limiter.check(path.rstrip("/"), ip)
+            request.app.state.auth_rate_limiter.check(path, ip)
         except AppError as exc:
-            return await handle_app_error(request, exc)
-    response = await call_next(request)
-    if path == "/capsules" or path.startswith(("/capsules/", "/public/capsules/", "/media/", "/users/")) or path == "/feed":
+            response = await handle_app_error(request, exc)
+        else:
+            response = await call_next(request)
+    else:
+        response = await call_next(request)
+    if (
+        "Authorization" in request.headers
+        or path.lstrip("/").partition("/")[0] in {"auth", "friends", "notifications", "me", "feed", "users", "capsules"}
+        or path.startswith(("/public/capsules/", "/media/"))
+    ):
         response.headers["Cache-Control"] = "no-store"
     return response
 

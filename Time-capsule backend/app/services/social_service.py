@@ -3,9 +3,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import contains_eager, selectinload
 
 from app.exceptions import CapsuleLockedError, CapsuleNotFoundError, NotFoundError, PermissionDeniedError
-from app.models import Activity, Capsule, Comment, Notification, Reaction, User
+from app.models import Activity, Capsule, CapsuleMember, Comment, Notification, Reaction, User
 from app.services import capsule_service, friend_service
-from app.services.social_common import friend_ids, notify, utcnow
+from app.services.social_common import friend_ids, notification_actor, notify, utcnow
 
 
 def search_users(db, prefix):
@@ -22,7 +22,10 @@ def profile(db, viewer, username):
     sealed_count, opened_count = db.execute(select(
         func.count().filter(~opened), func.count().filter(opened),
     ).where(*available)).one()
-    cards = db.scalars(select(Capsule).options(*capsule_service.CARD_LOADERS).where(*available, opened).order_by(
+    album = select(Capsule).options(*capsule_service.CARD_LOADERS).where(*available, opened)
+    if viewer.id != target.id:
+        album = album.where(Capsule.visibility != "private")
+    cards = db.scalars(album.order_by(
         Capsule.opened_at.desc(), Capsule.id.desc(),
     ).limit(50)).all()
     now = utcnow()
@@ -101,7 +104,7 @@ def change_reaction(db, user, capsule_id, emoji):
         else:
             reaction.emoji = emoji
         if row.owner_id != user.id:
-            notify(db, row.owner_id, "reaction", capsuleId=row.id, userId=user.id, emoji=emoji)
+            notify(db, row.owner_id, "reaction", actor=user, capsule=row, emoji=emoji)
     db.flush()
     result = capsule_service.reaction_data(db, row.id, user)
     db.commit()
@@ -122,7 +125,7 @@ def add_comment(db, user, capsule_id, text):
     db.add(comment)
     db.flush()
     if row.owner_id != user.id:
-        notify(db, row.owner_id, "comment", capsuleId=row.id, userId=user.id, commentId=comment.id)
+        notify(db, row.owner_id, "comment", actor=user, capsule=row, commentId=comment.id)
     db.commit()
     return comment
 
@@ -148,7 +151,7 @@ def _generate_ready(db, user):
     now = utcnow()
     ready = select(
         literal(user.id), Capsule.id, literal("ready"),
-        func.jsonb_build_object("capsuleId", Capsule.id), literal(now),
+        func.jsonb_build_object("capsuleId", Capsule.id, "capsuleTitle", Capsule.title), literal(now),
     ).where(
         Capsule.opened_at.is_(None), Capsule.open_at <= now,
         or_(Capsule.owner_id == user.id, capsule_service.member_filter(user.id, "recipient")),
@@ -166,8 +169,51 @@ def list_notifications(db, user, limit):
     rows = db.scalars(select(Notification).where(Notification.user_id == user.id).order_by(
         Notification.created_at.desc(), Notification.id.desc(),
     ).limit(limit)).all()
+    items = _notification_items(db, rows)
     db.commit()
-    return rows
+    return items
+
+
+def _notification_items(db, rows):
+    payloads = [row.payload.copy() for row in rows]
+    for row, payload in zip(rows, payloads):
+        if row.ready_capsule_id is not None:
+            payload.setdefault("capsuleId", row.ready_capsule_id)
+    actor_ids = {p["userId"] for p in payloads if "userId" in p and "actor" not in p}
+    capsule_ids = {p["capsuleId"] for p in payloads if "capsuleId" in p and "capsuleTitle" not in p}
+    actors = {
+        actor.id: notification_actor(actor)
+        for actor in db.scalars(select(User).where(User.id.in_(actor_ids)))
+    } if actor_ids else {}
+    titles = dict(db.execute(
+        select(Capsule.id, Capsule.title).where(Capsule.id.in_(capsule_ids)),
+    ).all()) if capsule_ids else {}
+
+    items = []
+    for row, payload in zip(rows, payloads):
+        actor_id = payload.get("userId")
+        capsule_id = payload.get("capsuleId")
+        if actor_id in actors:
+            payload.setdefault("actor", actors[actor_id])
+        elif "username" in payload:
+            payload.setdefault("actor", {"username": payload["username"], "displayName": None})
+        if capsule_id in titles:
+            payload.setdefault("capsuleTitle", titles[capsule_id])
+        if row.type == "reaction" and "emoji" not in payload and capsule_id and actor_id:
+            reaction = db.get(Reaction, (capsule_id, actor_id))
+            if reaction is not None:
+                payload["emoji"] = reaction.emoji
+        if row.type == "capsule_member" and "role" not in payload and capsule_id:
+            roles = db.scalars(select(CapsuleMember.role).where(
+                CapsuleMember.capsule_id == capsule_id, CapsuleMember.user_id == row.user_id,
+            )).all()
+            if len(roles) == 1:
+                payload["role"] = roles[0]
+        items.append({
+            "id": row.id, "type": row.type, "payload": payload,
+            "read": row.read, "created_at": row.created_at,
+        })
+    return items
 
 
 def unread_count(db, user):
@@ -187,17 +233,28 @@ def mark_all_read(db, user):
     db.commit()
 
 
+def mark_read(db, user, notification_id):
+    result = db.execute(update(Notification).where(
+        Notification.id == notification_id, Notification.user_id == user.id,
+    ).values(read_at=func.coalesce(Notification.read_at, utcnow())))
+    if result.rowcount == 0:
+        raise NotFoundError("Notification not found.")
+    db.commit()
+
+
 def stats(db, user):
     now = utcnow()
     opened = Capsule.opened_at.is_not(None)
     future = Capsule.open_at > now
+    owned = Capsule.owner_id == user.id
+    recipient = capsule_service.member_filter(user.id, "recipient")
     sealed, ready, opened_count, next_open, predictions = db.execute(select(
-        func.count().filter(~opened & future),
+        func.count().filter(owned & ~opened & future),
         func.count().filter(~opened & ~future),
-        func.count().filter(opened),
-        func.min(Capsule.open_at).filter(~opened & future),
-        func.count().filter(Capsule.prediction.is_not(None)),
-    ).where(Capsule.owner_id == user.id)).one()
+        func.count().filter(owned & opened),
+        func.min(Capsule.open_at).filter(owned & ~opened & future),
+        func.count().filter(owned & Capsule.prediction.is_not(None)),
+    ).where(or_(owned, and_(recipient, ~opened, ~future)))).one()
     friends = db.scalar(select(func.count()).select_from(friend_ids(user.id).subquery()))
     inbox = db.scalar(select(func.count()).select_from(Capsule).where(capsule_service.member_filter(user.id)))
     return {

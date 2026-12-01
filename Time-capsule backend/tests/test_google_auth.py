@@ -28,7 +28,13 @@ def test_config(anon, monkeypatch, configured):
     monkeypatch.delenv('GOOGLE_CLIENT_ID', raising=False)
     if configured:
         monkeypatch.setenv('GOOGLE_CLIENT_ID', 'test-client')
-    assert anon.get('/auth/config').json() == {'googleClientId': 'test-client' if configured else None}
+    from datetime import timedelta
+    from app.services import capsule_service
+
+    monkeypatch.setattr(capsule_service, 'MIN_LEAD', timedelta(seconds=13))
+    assert anon.get('/auth/config').json() == {
+        'googleClientId': 'test-client' if configured else None, 'minLeadSeconds': 13,
+    }
 
 
 def test_disabled(anon, monkeypatch):

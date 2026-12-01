@@ -16,8 +16,15 @@ def friend_ids(user_id):
     )
 
 
-def notify(db, user_id, kind, **payload):
+def notification_actor(user):
+    return {"username": user.username, "displayName": user.display_name}
+
+
+def notify(db, user_id, kind, *, actor, capsule=None, **payload):
     if user_id is not None:
+        payload.update(userId=actor.id, actor=notification_actor(actor))
+        if capsule is not None:
+            payload.update(capsuleId=capsule.id, capsuleTitle=capsule.title)
         db.add(Notification(user_id=user_id, type=kind, payload=payload, created_at=utcnow()))
 
 
