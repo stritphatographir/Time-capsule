@@ -60,7 +60,7 @@ def list_requests(db, user):
 
 def _accept(db, row, user):
     row.accepted_at = utcnow()
-    notify(db, row.sender_id, "friend_accepted", userId=user.id, username=user.username)
+    notify(db, row.sender_id, "friend_accepted", actor=user, username=user.username)
     # Both participants and both sets of friends can see this shared event.
     record_activity(db, "friends", user.id, friend_id=row.sender_id)
 
@@ -75,7 +75,7 @@ def send_request(db, user, username):
     ).on_conflict_do_nothing(constraint="uq_friendship_pair").returning(Friendship.id))
     if request_id is not None:
         row = db.get(Friendship, request_id)
-        notify(db, target.id, "friend_request", requestId=row.id, userId=user.id, username=user.username)
+        notify(db, target.id, "friend_request", actor=user, requestId=row.id, username=user.username)
     else:
         row = find_pair(db, user.id, target.id, lock=True)
         if row is None:

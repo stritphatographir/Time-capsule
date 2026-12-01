@@ -112,6 +112,11 @@ def read_all(db: DB, user: CurrentUser):
     social_service.mark_all_read(db, user)
 
 
+@router.post("/notifications/{id}/read", status_code=204)
+def read_notification(db: DB, user: CurrentUser, id: RecordId):
+    social_service.mark_read(db, user, id)
+
+
 @router.get("/me/stats", response_model=MyStats)
 def stats(db: DB, user: CurrentUser):
     return social_service.stats(db, user)

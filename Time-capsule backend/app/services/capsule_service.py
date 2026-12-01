@@ -215,7 +215,7 @@ def create_capsule(db: Session, payload: CapsuleCreate, user: User):
     db.flush()
     for member_id, role in dict.fromkeys(members):
         db.add(CapsuleMember(capsule_id=row.id, user_id=member_id, role=role))
-        notify(db, member_id, "capsule_member", capsuleId=row.id, role=role, userId=user.id)
+        notify(db, member_id, "capsule_member", actor=user, capsule=row, role=role)
     record_activity(db, "sealed", user.id, capsule_id=row.id)
     db.commit()
     return capsule_card(db, row, utcnow(), user)
