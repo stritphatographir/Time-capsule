@@ -17,7 +17,8 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(254), unique=True)
     username: Mapped[str] = mapped_column(String(30), unique=True)
     # Здесь лежит только bcrypt-хеш. Пароль в открытом виде нигде не хранится.
-    password_hash: Mapped[str] = mapped_column(String(100))
+    password_hash: Mapped[str | None] = mapped_column(String(100))
+    google_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
     role: Mapped[str] = mapped_column(String(10), default="user", server_default="user")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     display_name: Mapped[str | None] = mapped_column(String(100))

@@ -25,11 +25,21 @@ Open [the website](http://127.0.0.1:8000/app/) to create letters, attach songs, 
 
 ## Authentication and authorization
 
+Google sign-in is optional. In [Google Cloud Console](https://console.cloud.google.com/), select or create a project. Configure the OAuth consent screen in Google Auth Platform, then create an OAuth client with application type **Web application**. Add these **Authorized JavaScript origins**:
+
+- `https://time-capsule.ailab-sdu.com`
+- `https://timecapsule.ailab-sdu.com`
+- `http://127.0.0.1:8000`
+
+Set `GOOGLE_CLIENT_ID` to that client ID in the backend environment. No client secret or redirect URI is needed. Google Identity Services supplies an ID token; send it as `POST /auth/google {"credential":"<ID token>"}`. The response is `{accessToken, tokenType, user}`, as for password login. `GET /auth/config` is public and returns `{"googleClientId":"<client ID>"}` or `{"googleClientId":null}`. With no client ID, Google sign-in returns 503. Verified Google email addresses link to existing accounts without changing their passwords. New Google accounts have no password and cannot use password login. Google picture URLs are not imported because avatars use local files.
+
+Before downgrading the Google migration, note that Google-only accounts receive random, discarded password hashes to satisfy the old schema. After re-upgrade they must sign in with Google again to restore their Google link.
+
 Register with **POST /auth/register** (`email`, `username`, `password` of 8 to 72 bytes). Passwords are stored only as bcrypt hashes. Log in with **POST /auth/login** (`login` is the email or the username) and copy `accessToken`. In Swagger click **Authorize** and paste the token; from code send `Authorization: Bearer <token>`. Tokens last 60 minutes (`ACCESS_TOKEN_MINUTES`). **GET /auth/me** shows the current user.
 
 | Who | What they can do |
 |---|---|
-| Not logged in | `/auth/register`, `/auth/login`, `/songs/search`, `/healthz`. Everything else returns 401. |
+| Not logged in | `/auth/register`, `/auth/login`, `/auth/config`, `/auth/google`, `/songs/search`, `/healthz`. Everything else returns 401. |
 | User | Create capsules. Read, edit, open, reflect on, delete their own capsules and manage their recipients. List only their own capsules. Add a signed note to any capsule. |
 | Admin | Everything a user can do, on every capsule. |
 
