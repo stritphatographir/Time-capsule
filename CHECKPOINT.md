@@ -15,3 +15,5 @@ Status: spec committed; workers launching.
 - Google OIDC backend DONE (2026-12-02): /auth/config and /auth/google; migration 6a8b9c0d1e22 on 5d275d99ea11. 109 pytest tests pass on capsules_test_c; populated downgrade/re-upgrade passes; pip check passes. No frontend changes. GOOGLE_CLIENT_ID required to enable sign-in.
 - Frontend merged (a9fb7e4), SSO merged (c30e1f1). Design audit verdict: REDESIGN visual layer (postal/airmail concept) by Claude worker; backend review 14 findings -> Codex fix worker. Dev server: uvicorn :8000 on capsules_dev, seed/shots scripts in scratchpad.
 - DEPLOYED v2@6f0d3d6 live at https://time-capsule.ailab-sdu.com/app/ (tunnel service time-capsule-tunnel). Redeploy: ssh server, cd ~/time-capsule && sh deploy/deploy.sh
+- Steered redesign worker: break-the-seal = showpiece (press-hold, seal crack, particles, 3D flap, letter rise, replay). Deck worker (Claude Opus) building presentation/defense.html in English; screenshots slot presentation/img/*.png to fill after redesign.
+- Deck merged (76f73e8): 22 slides Night Airmail, img slots empty -> fill after redesign.
