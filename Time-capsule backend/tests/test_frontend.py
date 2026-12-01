@@ -7,7 +7,8 @@ def test_fastapi_serves_the_frontend_and_keeps_the_api_routes(client):
     for path in (
         "index.html", "login.html", "signup.html", "home.html", "dashboard.html",
         "create.html", "capsule.html", "feed.html", "friends.html", "profile.html",
-        "css/styles.css", "js/api.js", "js/nav.js",
+        "css/styles.css", "css/tokens.css", "css/components.css", "css/pages.css",
+        "img/favicon.svg", "js/api.js", "js/nav.js", "js/ui.js",
     ):
         assert client.get(f"/app/{path}").status_code == 200, path
     assert "0;url=home.html" in client.get("/app/dashboard.html").text

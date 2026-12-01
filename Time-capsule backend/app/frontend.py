@@ -31,4 +31,5 @@ def frontend_file(filename: str):
 def install_frontend(app: FastAPI) -> None:
     app.mount("/app/css", StaticFiles(directory=PROJECT_ROOT / "css"), name="frontend_css")
     app.mount("/app/js", StaticFiles(directory=PROJECT_ROOT / "js"), name="frontend_js")
+    app.mount("/app/img", StaticFiles(directory=PROJECT_ROOT / "img"), name="frontend_img")
     app.include_router(router)
