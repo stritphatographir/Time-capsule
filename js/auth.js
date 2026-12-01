@@ -1,9 +1,11 @@
-import { errorText, sendJson, setToken, token } from "./api.js";
+import { errorText, requestApi, sendJson, setToken, token } from "./api.js";
+import { el, stamp } from "./ui.js";
 import "./nav.js";
 
 const form = document.querySelector("#auth-form");
 const next = new URLSearchParams(location.search).get("next");
 const allowed = /\/(?:home|create|capsule|feed|friends|profile|dashboard)\.html$/;
+const registering = form.hasAttribute("data-register");
 
 function destination() {
   if (!next) return "home.html";
@@ -18,14 +20,78 @@ function destination() {
   return "home.html";
 }
 
+function signedIn(result) {
+  setToken(result.accessToken);
+  location.replace(destination());
+}
+
+/* Google sign-in: shown only when the server has a client id. */
+async function googleSignIn() {
+  const slot = document.querySelector("#google-signin");
+  const target = document.querySelector("#google-button");
+  const feedback = form.querySelector("[data-feedback]");
+  let config;
+  try {
+    config = await requestApi("/auth/config", { auth: false });
+  } catch {
+    return;
+  }
+  if (!config?.googleClientId) return;
+  const script = document.createElement("script");
+  script.src = "https://accounts.google.com/gsi/client";
+  script.async = true;
+  script.addEventListener("load", () => {
+    const google = window.google?.accounts?.id;
+    if (!google) return;
+    google.initialize({
+      client_id: config.googleClientId,
+      callback: async ({ credential }) => {
+        feedback.textContent = "";
+        try {
+          signedIn(await sendJson("/auth/google", "POST", { credential }, { auth: false }));
+        } catch (error) {
+          feedback.textContent = `Google sign-in didn’t work. ${errorText(error)} Try again or use your email.`;
+        }
+      },
+    });
+    google.renderButton(target, {
+      type: "standard",
+      theme: document.documentElement.dataset.theme === "dark" ? "filled_black" : "outline",
+      size: "large",
+      shape: "pill",
+      text: registering ? "signup_with" : "signin_with",
+      locale: document.documentElement.lang || "en",
+      width: Math.min(target.clientWidth || 360, 400),
+    });
+    slot.hidden = false;
+  }, { once: true });
+  document.head.append(script);
+}
+
+/* Decorative stamps beside the form: the three states of a capsule. */
+function stampArt() {
+  const art = document.querySelector("#auth-art");
+  if (!art) return;
+  const year = new Date().getFullYear();
+  const samples = [
+    { title: "Me at 30", status: "sealed", openAt: new Date(year + 5, 5, 14).toISOString() },
+    { title: "New Year letter", status: "ready", openAt: new Date(year, 0, 1).toISOString() },
+    { title: "First week of uni", status: "opened", openAt: new Date(year - 1, 8, 30).toISOString(), openedAt: new Date(year - 1, 8, 30).toISOString() },
+  ];
+  art.append(...samples.map((sample) => stamp(sample, { href: null, from: null })));
+  art.append(el("p", "auth-art-caption", "Sealed, ready, opened."));
+}
+
 if (token()) location.replace(destination());
 document.querySelector("[data-auth-link]").search = next ? new URLSearchParams({ next }) : "";
+stampArt();
+googleSignIn();
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const submit = form.querySelector("button");
   const feedback = form.querySelector("[data-feedback]");
   const values = Object.fromEntries(new FormData(form));
-  const registering = form.hasAttribute("data-register");
   const auth = { auth: false };
   submit.disabled = true;
   feedback.textContent = "";
@@ -36,12 +102,10 @@ form.addEventListener("submit", async (event) => {
       await sendJson("/auth/register", "POST", values, auth);
     }
     try {
-      const result = await sendJson("/auth/login", "POST", {
+      signedIn(await sendJson("/auth/login", "POST", {
         login: (registering ? values.username : values.login).trim(),
         password: values.password,
-      }, auth);
-      setToken(result.accessToken);
-      location.replace(destination());
+      }, auth));
     } catch (error) {
       if (!registering) throw error;
       feedback.textContent = "Account created. Use the Log in link to continue. " + errorText(error);

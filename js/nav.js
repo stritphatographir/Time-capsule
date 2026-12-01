@@ -1,16 +1,31 @@
 import { loginUrl, requestApi, setToken, token } from "./api.js";
-import { avatar, button, capsuleUrl, dateLabel, el, link, profileUrl } from "./ui.js";
+import { avatar, button, capsuleUrl, el, icon, link, nameOf, profileUrl, timeTag } from "./ui.js";
 
 const header = document.querySelector("#site-header");
 const signedIn = Boolean(token());
-const navItems = [["Home", "home.html"], ["Feed", "feed.html"], ["Friends", "friends.html"], ["New capsule", "create.html"]];
+const navItems = [["Home", "home.html", "home"], ["Feed", "feed.html", "feed"], ["Friends", "friends.html", "friends"]];
+const mobileItems = [navItems[0], navItems[1], ["New", "create.html", "create"], navItems[2]];
+const here = (href) => location.pathname.endsWith("/" + href);
 
-function navigation(className, label) {
+function brand() {
+  const anchor = link("", signedIn ? "home.html" : "index.html", "brand");
+  const wrap = el("span", "brand-wrap");
+  const mark = el("span", "brand-mark");
+  mark.append(el("span", "", "TC"));
+  wrap.append(mark);
+  anchor.append(wrap, "Time Capsule");
+  anchor.setAttribute("aria-label", "Time Capsule home");
+  return anchor;
+}
+
+function navigation(items, className, label, withIcons) {
   const nav = el("nav", className);
   nav.setAttribute("aria-label", label);
-  for (const [text, href] of navItems) {
-    const item = link(text, href);
-    if (location.pathname.endsWith("/" + href)) item.setAttribute("aria-current", "page");
+  for (const [text, href, glyph] of items) {
+    const item = link("", href);
+    if (withIcons) item.append(icon(glyph));
+    item.append(text);
+    if (here(href)) item.setAttribute("aria-current", "page");
     nav.append(item);
   }
   return nav;
@@ -36,19 +51,13 @@ function dropdown(label) {
 }
 
 function notificationMenu() {
-  const menu = dropdown("Notifications");
-  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  icon.setAttribute("viewBox", "0 0 24 24");
-  icon.setAttribute("aria-hidden", "true");
-  const path = document.createElementNS(icon.namespaceURI, "path");
-  path.setAttribute("d", "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0");
-  icon.append(path);
+  const menu = dropdown("");
   const badge = el("span", "unread-badge");
   badge.hidden = true;
-  menu.summary.replaceChildren(icon, badge);
+  menu.summary.replaceChildren(icon("bell"), badge);
   menu.summary.setAttribute("aria-label", "Notifications");
   const list = el("div", "notification-list");
-  const feedback = el("p", "field-hint");
+  const feedback = el("p", "status-line");
   feedback.setAttribute("role", "status");
   const captions = {
     friend_request: "New friend request",
@@ -70,16 +79,15 @@ function notificationMenu() {
       const records = await requestApi("/notifications?limit=30");
       list.replaceChildren(...records.map((record) => {
         const membership = record.payload?.role === "contributor"
-          ? "You were invited to contribute" : "A capsule was sent to you";
+          ? "You were invited to contribute to a capsule" : "A capsule was sent to you";
         const text = record.type === "capsule_member" ? membership
           : captions[record.type] || record.type.replaceAll("_", " ");
         const target = record.payload?.capsuleId;
-        const entry = el("article", record.read ? "" : "notification-unread");
-        entry.append(target ? link(text, capsuleUrl(target)) : link(text, "friends.html"),
-          el("small", "field-hint", dateLabel(record.createdAt)));
+        const entry = el("article", record.read ? "notification" : "notification is-unread");
+        entry.append(target ? link(text, capsuleUrl(target)) : link(text, "friends.html"), timeTag(record.createdAt));
         return entry;
       }));
-      feedback.textContent = records.length ? "" : "No notifications yet.";
+      feedback.textContent = records.length ? "" : "Nothing new. Friend requests, replies and ready capsules show up here.";
     } catch (error) {
       feedback.textContent = `Couldn’t load notifications. ${error.message}`;
     }
@@ -97,39 +105,65 @@ function notificationMenu() {
       mark.disabled = false;
     }
   }, "text-button");
-  menu.panel.append(el("h2", "", "Notifications"), mark, feedback, list);
+  const head = el("div", "panel-head");
+  head.append(el("h2", "", "Notifications"), mark);
+  menu.panel.append(head, feedback, list);
   menu.details.addEventListener("toggle", () => { if (menu.details.open) load(); });
   requestApi("/notifications/unread-count").then(({ count }) => updateCount(count)).catch(() => {});
   return menu.details;
 }
 
-if (header) {
-  const skip = link("Skip to content", "#main", "skip-link");
-  const brand = link("Time Capsule", signedIn ? "home.html" : "index.html", "brand");
-  const actions = el("div", "nav-actions");
-  const theme = el("button", "", "Dark theme");
+function themeButton(className) {
+  const theme = el("button", `${className} theme-toggle`.trim());
   theme.type = "button";
   theme.id = "theme-toggle";
+  const label = el("span", "theme-label");
+  theme.append(icon("theme"), label);
+  const sync = () => {
+    const text = document.documentElement.dataset.theme === "dark" ? "Light theme" : "Dark theme";
+    label.textContent = text;
+    theme.title = text;
+  };
+  sync();
+  new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  return theme;
+}
+
+if (header) {
+  const skip = link("Skip to content", "#main", "skip-link");
+  const actions = el("div", "nav-actions");
   if (signedIn) {
-    const account = dropdown("Account");
+    const account = dropdown("");
     account.summary.setAttribute("aria-label", "Account menu");
-    const profile = link("Profile", "profile.html");
-    account.panel.append(profile, theme, button("Log out", () => {
+    account.panel.classList.add("account-panel");
+    const who = el("div", "account-who");
+    const profile = link("Your profile", "profile.html");
+    account.panel.append(who, profile, themeButton(""), button("Log out", () => {
       setToken(null);
       location.replace("index.html");
-    }, "text-button"));
-    actions.append(notificationMenu(), account.details);
+    }, ""));
+    account.summary.append(avatar({ username: "?" }, "sm"));
+    const create = link("New capsule", "create.html", "button button-small nav-new");
+    if (here("create.html")) create.setAttribute("aria-current", "page");
+    actions.append(create, notificationMenu(), account.details);
     const showUser = (user) => {
-      account.summary.replaceChildren(avatar(user));
+      account.summary.replaceChildren(avatar(user, "sm"));
+      who.replaceChildren(el("strong", "", nameOf(user)), el("span", "", `@${user.username}`));
       profile.href = profileUrl(user);
     };
     requestApi("/auth/me").then(showUser).catch(() => {});
     window.addEventListener("profile-updated", (event) => showUser(event.detail));
-    header.append(skip, brand, navigation("site-nav desktop-tabs", "Main"), actions);
-    document.body.append(navigation("mobile-tabs", "Mobile navigation"));
+    header.append(skip, brand(), navigation(navItems, "site-nav desktop-tabs", "Main", false), actions);
+    document.body.append(navigation(mobileItems, "mobile-tabs", "Mobile navigation", true));
+    document.body.classList.add("has-tabs");
   } else {
-    actions.append(link("Log in", location.pathname.endsWith("/capsule.html") ? loginUrl() : "login.html"), theme);
-    header.append(skip, brand, actions);
+    const onAuthPage = here("login.html") || here("signup.html");
+    actions.append(themeButton("text-button"));
+    if (!onAuthPage) {
+      actions.append(link("Log in", here("capsule.html") ? loginUrl() : "login.html"),
+        link("Sign up", "signup.html", "button button-small button-primary"));
+    }
+    header.append(skip, brand(), actions);
   }
   document.addEventListener("click", (event) => {
     header.querySelectorAll(".nav-menu[open]").forEach((menu) => {

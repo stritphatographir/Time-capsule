@@ -5,18 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Friends feed | Time Capsule</title>
   <script src="js/theme.js"></script>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600;6..72,700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Literata:ital,opsz,wght@0,7..72,400;1,7..72,400&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
   <header id="site-header" class="site-header"></header>
   <main id="main" class="page narrow">
-    <h1>Friends feed</h1>
-    <div id="feed" class="ledger"></div>
-    <p id="feed-status" class="field-hint" role="status"></p>
-    <button id="feed-more" class="button button-secondary" type="button">Load more</button>
+    <div class="page-title"><div><h1>Friends feed</h1><p class="lede">Capsules your friends seal and open.</p></div></div>
+    <div id="feed" class="feed-list section"></div>
+    <p id="feed-status" class="status-line feed-status" role="status"></p>
+    <button id="feed-more" class="button button-secondary feed-more" type="button">Load more</button>
   </main>
   <script type="module" src="js/feed.js"></script>
 </body>

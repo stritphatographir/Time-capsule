@@ -1,5 +1,6 @@
 import { createCapsule, errorText, requestApi, requireAuth, searchSongsOnServer, uploadFile } from "./api.js";
-import { button, capsuleUrl, nameOf } from "./ui.js";
+import { avatar, button, capsuleUrl, envelope, nameOf, reducedMotion, startTicker } from "./ui.js";
+import { waxSeal } from "./seal-break.js";
 import { attachmentPicker } from "./attachments.js";
 import "./nav.js";
 const form = document.getElementById("capsule-form");
@@ -163,10 +164,10 @@ function renderSelectedSong() {
     const art = el("img");
     art.src = selectedSong.artwork;
     art.alt = "";
-    art.width = 64;
-    art.height = 64;
+    art.width = 72;
+    art.height = 72;
     selectedBox.append(art);
-  }
+  } else selectedBox.append(el("span", "song-art-fallback", "♪"));
 
   const info = el("div", "selected-info");
   info.append(el("p", "song-name", selectedSong.title), el("p", "song-artist", selectedSong.artist));
@@ -180,15 +181,16 @@ function renderSelectedSong() {
     info.append(el("p", "field-hint", "This song has no audio preview."));
   }
 
-  const remove = el("button", "button button-secondary", "Remove song");
+  const remove = el("button", "text-button is-danger", "Remove song");
   remove.type = "button";
   remove.addEventListener("click", () => {
     selectedSong = null;
     renderSelectedSong();
     songQuery.focus();
   });
+  info.append(remove);
 
-  selectedBox.append(info, remove);
+  selectedBox.append(info);
 }
 
 songSearchButton.addEventListener("click", searchSongs);
@@ -227,12 +229,13 @@ function setStep(index) {
   step = index;
   panels.forEach((panel, position) => {
     panel.hidden = position !== step;
+    markers[position].classList.toggle("is-done", position < step);
     if (position === step) markers[position].setAttribute("aria-current", "step");
     else markers[position].removeAttribute("aria-current");
   });
   back.hidden = step === 0;
   next.hidden = step === panels.length - 1;
-  next.textContent = step === 2 ? "Review capsule" : "Continue";
+  next.textContent = ["Add attachments", "Address it", "Review and seal"][step] || "Continue";
   submitButton.hidden = step !== panels.length - 1;
 }
 
@@ -247,9 +250,9 @@ for (const [title, prompt, years] of templates) {
       openAtInput.value = toLocalInputValue(date);
     }
     for (const other of $("templates").children) other.setAttribute("aria-pressed", String(other === control));
-  }, "template-choice");
-  const caption = el("span", "field-hint", prompt);
-  control.append(caption);
+  }, "template-card");
+  control.textContent = "";
+  control.append(el("span", "template-title", title), el("span", "template-prompt", prompt));
   control.setAttribute("aria-pressed", "false");
   $("templates").append(control);
 }
@@ -257,17 +260,21 @@ for (const [title, prompt, years] of templates) {
 function showDelivery(friends) {
   const delivery = $("delivery");
   delivery.removeAttribute("role");
-  delivery.replaceChildren(el("p", "field-hint", "Leave all boxes clear to seal this for yourself. Contributors can add notes and media before it opens."));
+  delivery.replaceChildren(el("p", "field-hint", "Leave everyone unticked to seal it for yourself. Recipients can open it on the day. Contributors can add notes and photos before then."));
   if (!friends.length) {
-    const action = el("a", "", "Find friends");
+    const action = el("a", "", "Add friends to send capsules to them");
     action.href = "friends.html";
     delivery.append(action);
   }
+  const list = el("div", "friend-choices");
+  delivery.append(list);
   for (const friend of friends) {
     const row = el("fieldset", "friend-choice");
-    row.append(el("legend", "", nameOf(friend)));
+    const legend = el("legend", "");
+    legend.append(avatar(friend, "sm"), nameOf(friend));
+    row.append(legend);
     for (const [name, text] of [["recipient", "Recipient"], ["contributor", "Contributor"]]) {
-      const label = el("label", "check-line");
+      const label = el("label", "choice-chip");
       const input = el("input");
       input.type = "checkbox";
       input.name = name;
@@ -280,7 +287,7 @@ function showDelivery(friends) {
         report("You can choose up to 20 recipients and 20 contributors.");
       });
     }
-    delivery.append(row);
+    list.append(row);
   }
 }
 
@@ -302,9 +309,17 @@ function payload() {
 
 function showReview() {
   const data = payload();
-  review.replaceChildren(el("h3", "", data.title), el("p", "letter-body", data.message));
+  const preview = envelope({ title: data.title, status: "sealed", openAt: data.openAt }, {
+    to: data.recipientUsernames.length ? data.recipientUsernames.map((name) => `@${name}`).join(", ") : "Future me",
+    from: `Sealed ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`,
+  });
+  preview.classList.add("is-unsealed");
+  $("seal-preview").replaceChildren(preview);
+  startTicker();
+  const excerpt = el("p", "review-letter handwritten", data.message);
+  review.replaceChildren(el("h3", "", data.title), excerpt);
   const lines = [
-    ["Opening day", new Date(data.openAt).toLocaleString() + (data.hideOpenDate ? " (hidden from others)" : "")],
+    ["Opens", new Date(data.openAt).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }) + (data.hideOpenDate ? " (a secret to everyone else)" : "")],
     ["Recipients", data.recipientUsernames.join(", ") || "None"],
     ["Contributors", data.contributorUsernames.join(", ") || "None"],
     ["Visibility", $("visibility").selectedOptions[0].textContent],
@@ -331,11 +346,11 @@ function move(index) {
 
 next.addEventListener("click", () => {
   if (step === 1 && attachments.busy()) {
-    report("Finish recording before you continue.");
+    report("Stop the recording before you continue.");
     return;
   }
   const { openAt, ...letterErrors } = validate();
-  if (step === 1 && showErrors(letterErrors)) return;
+  if (step === 0 && showErrors(letterErrors)) return;
   if (step === 2 && showErrors(openAt ? { openAt } : {})) return;
   if (step === 2) showReview();
   move(step + 1);
@@ -348,7 +363,7 @@ form.addEventListener("submit", async (event) => {
   if (!saved) {
     const errors = validate();
     if (Object.keys(errors).length) {
-      move(errors.title || errors.message ? 1 : 2);
+      move(errors.title || errors.message ? 0 : 2);
       showErrors(errors);
       return;
     }
@@ -366,10 +381,15 @@ form.addEventListener("submit", async (event) => {
       await uploadFile(`/capsules/${saved.id.slice(4)}/media`, remaining[0]);
       remaining.shift();
     }
-    $("composer-wax").classList.add("wax-pressed");
-    submitButton.textContent = "Capsule sealed";
-    const delay = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 560;
-    setTimeout(() => location.assign(finish.href), delay);
+    const sealed = $("seal-preview").querySelector(".envelope");
+    sealed?.querySelector(".env-flap").append(waxSeal());
+    sealed?.classList.replace("is-unsealed", "is-striking");
+    submitButton.textContent = "Sealed";
+    report("");
+    $("seal-preview").setAttribute("aria-hidden", "false");
+    $("seal-preview").setAttribute("role", "status");
+    $("seal-preview").setAttribute("aria-label", "Capsule sealed");
+    setTimeout(() => location.assign(finish.href), reducedMotion() ? 0 : 1700);
   } catch (error) {
     if (saved) {
       report(`Your capsule is sealed. ${remaining.length} attachment(s) still need uploading. ${errorText(error)}`);
@@ -383,7 +403,7 @@ form.addEventListener("submit", async (event) => {
       }
       if (error.code === "invalid_open_date") errors.openAt = error.message;
       if (Object.keys(errors).length) {
-        move(errors.title || errors.message || errors.prediction ? 1 : 2);
+        move(errors.title || errors.message || errors.prediction ? 0 : 2);
         showErrors(errors);
       }
       if (!Object.keys(errors).length || (error.fields || []).length > Object.keys(errors).length) report(errorText(error));

@@ -3,45 +3,66 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Time Capsule</title>
+  <title>Time Capsule: write it now, open it later</title>
   <script src="js/theme.js"></script>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600;6..72,700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Literata:ital,opsz,wght@0,7..72,400;1,7..72,400&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
 </head>
-<body>
+<body class="landing">
   <header id="site-header" class="site-header"></header>
-  <main id="main" class="page">
-    <section class="hero postal-hero">
-      <div>
-        <h1>Send a letter to the future.</h1>
-        <p class="hero-lead">Save a few words, a photo, or the sound of your voice. Seal them for yourself or someone you love, and choose the day they open.</p>
-        <div class="hero-actions">
-          <a class="button" href="create.html">Create a capsule</a>
-          <a class="quiet-link" href="capsule.html?id=demo">Try the 10-second demo</a>
+  <main id="main">
+    <section class="hero page">
+      <div class="hero-copy">
+        <h1>Write it now. Open it later.</h1>
+        <p class="lede">Seal a letter, a photo or a voice memo for yourself or someone you love, and choose the day it opens. Until then nobody can read it, not even you.</p>
+        <div class="action-row">
+          <a class="button button-primary" href="create.html">Start a capsule</a>
+          <a class="button button-secondary" href="capsule.html?id=demo">See an example</a>
         </div>
+        <p class="field-hint">The example opens ten seconds after you arrive.</p>
       </div>
-      <div class="postal-art" aria-hidden="true">
-        <div class="postal-letter"><span>Dear future me,</span><i></i><i></i><i></i></div>
-        <div class="postal-envelope"><div class="wax-mark">TC</div></div>
-      </div>
+      <div class="hero-art" id="hero-envelope"></div>
     </section>
-    <section class="ledger">
-      <h2>How it works</h2>
-      <ol class="postal-steps">
-        <li><h3>Write something worth keeping</h3><p>Add a photo, a song, or a voice memo to your letter.</p></li>
-        <li><h3>Set the opening day</h3><p>Send it to your future self, choose friends, or ask them to add something before it opens.</p></li>
-        <li><h3>Break the seal</h3><p>Come back on the day you chose to read, listen, and write a reflection.</p></li>
+
+    <section class="page section" aria-labelledby="route-title">
+      <div class="section-head"><h2 id="route-title">How it travels</h2></div>
+      <ol class="route">
+        <li><span class="route-step">1</span><h3>Write</h3><p>A letter to future you, a prediction, a song that sounds like right now.</p></li>
+        <li><span class="route-step">2</span><h3>Seal and address</h3><p>Pick the day it opens. Send it to yourself, to friends, or ask them to add a note.</p></li>
+        <li><span class="route-step">3</span><h3>In transit</h3><p>The stamp counts down. Nobody can read it, not you and not the people it’s for.</p></li>
+        <li><span class="route-step">4</span><h3>Break the seal</h3><p>On the day, open it, read it, and write down what really happened.</p></li>
       </ol>
     </section>
-    <section class="ledger">
-      <h2>What would you send?</h2>
-      <p>A letter for your next birthday, a recording for a child’s eighteenth, or a capsule your friends fill together before graduation.</p>
+
+    <section class="page section" aria-labelledby="people-title">
+      <div class="section-head"><h2 id="people-title">Made for people</h2></div>
+      <div class="postcard-row">
+        <article class="postcard mini">
+          <div class="pc-picture"><h3>To yourself</h3><p class="pc-when">Opens in a year</p></div>
+          <div class="pc-message"><p class="pc-excerpt">Dear me, you just moved cities. I hope the plants survived and you finally found a good bakery.</p></div>
+        </article>
+        <article class="postcard mini">
+          <div class="pc-picture"><h3>To a friend</h3><p class="pc-when">Opens on her 30th birthday</p></div>
+          <div class="pc-message"><p class="pc-excerpt">Aru, open this on your birthday. Inside is the voice memo from the night we got lost in Almaty.</p></div>
+        </article>
+        <article class="postcard mini">
+          <div class="pc-picture"><h3>With a group</h3><p class="pc-when">Opens at graduation</p></div>
+          <div class="pc-message"><p class="pc-excerpt">Everyone adds a note before June. Nobody reads them until the diplomas are in our hands.</p></div>
+        </article>
+      </div>
     </section>
-    <section class="ledger">
-      <h2>Example letters</h2>
-      <div id="examples" class="example-grid" aria-live="polite">Loading example letters…</div>
+
+    <section class="page section" aria-labelledby="feed-title">
+      <div class="section-head"><h2 id="feed-title">When the day comes</h2><p>Opened capsules can show up in your friends’ feed, if you let them.</p></div>
+      <div id="examples" class="feed-list" aria-live="polite"><p class="loading">Loading example letters…</p></div>
+    </section>
+
+    <section class="page section closing">
+      <h2>Your first capsule takes about five minutes.</h2>
+      <a class="button button-primary" href="create.html">Start a capsule</a>
     </section>
   </main>
   <script type="module" src="js/landing.js"></script>

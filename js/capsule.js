@@ -1,6 +1,9 @@
 import { DEMO_CAPSULE_ID, getCapsule, isApiCapsuleId, loginUrl, openCapsule, saveReflection, songStoreUrl, submitCapsuleNote, token } from "./api.js";
 import { capsuleSocial, mediaGallery, sealedMedia } from "./capsule-social.js";
-import { button, nameOf } from "./ui.js";
+import { holdToBreak, playBreak, soundToggle, waxSeal } from "./seal-break.js";
+import {
+  avatarStack, button, el, envelope, icon, link, nameOf, postmarkDate, profileUrl, splitTime, stamp, startTicker,
+} from "./ui.js";
 import "./nav.js";
 
 const stage = document.getElementById("stage");
@@ -25,13 +28,6 @@ let capsule = null;
 let timerId = null;
 let historyLoadedFor = null;
 
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
 function formatDate(iso) {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 }
@@ -40,16 +36,6 @@ function formatDateTime(iso) {
   const date = new Date(iso);
   const time = date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   return `${formatDate(iso)}, ${time}`;
-}
-
-function splitTime(ms) {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  return {
-    days: Math.floor(total / 86400),
-    hours: Math.floor((total % 86400) / 3600),
-    minutes: Math.floor((total % 3600) / 60),
-    seconds: total % 60,
-  };
 }
 
 function recipientsText(count) {
@@ -62,21 +48,22 @@ function showMessage(kind, details) {
   stage.replaceChildren();
   historyBox.hidden = true;
 
-  const box = el("div", "status");
+  const box = el("div", "status-panel");
 
   if (kind === "loading") {
-    box.append(el("p", "status-text", "Loading the capsule…"));
+    box.append(el("p", "loading", "Loading the capsule…"));
   }
 
   if (kind === "not-found") {
-    box.append(el("p", "status-text", "This capsule is unavailable. Check the link or log in if it was shared with you."));
-    const link = el("a", "button", signedIn ? "Go to your capsules" : "Log in");
-    link.href = signedIn ? "home.html" : loginUrl();
-    box.append(link);
+    box.append(el("h1", "", "Capsule not found"),
+      el("p", "lede", "This capsule doesn’t exist or isn’t shared with you. Check the link, or log in if it was sent to you."));
+    const action = el("a", "button button-secondary", signedIn ? "Go to your capsules" : "Log in");
+    action.href = signedIn ? "home.html" : loginUrl();
+    box.append(action);
   }
 
   if (kind === "error") {
-    box.append(el("p", "status-text", `Couldn’t load the capsule. ${details}`));
+    box.append(el("h1", "", "Couldn’t load the capsule"), el("p", "lede", `${details} Check your connection and try again.`));
     const retry = el("button", "button", "Try again");
     retry.addEventListener("click", () => loadCapsule());
     box.append(retry);
@@ -85,13 +72,54 @@ function showMessage(kind, details) {
   stage.append(box);
 }
 
-function buildSeal() {
-  const seal = el("div", "seal");
-  seal.setAttribute("aria-hidden", "true");
-  seal.append(el("span", "seal-half seal-left"), el("span", "seal-half seal-right"));
-  return seal;
+/* ---------- Shared pieces ---------- */
+function buildTitle(className = "capsule-title") {
+  const title = el("h1", className, capsule.title);
+  title.tabIndex = -1; // чтобы можно было перевести фокус программно
+  return title;
 }
 
+const isOwner = () => !capsule.myRole || capsule.myRole === "owner";
+function author() {
+  return capsule.owner && !isOwner() ? nameOf(capsule.owner) : null;
+}
+
+function metaText() {
+  if (capsule.owner) {
+    return isOwner() ? `You wrote this on ${formatDate(capsule.createdAt)}.`
+      : `From ${nameOf(capsule.owner)}. Written on ${formatDate(capsule.createdAt)}.`;
+  }
+  const count = capsule.recipientCount || 0;
+  let recipients = recipientsText(count);
+  if (isApiCapsuleId(capsuleId)) {
+    recipients = count === 0 ? "No recipients added" : `${count} recipient${count === 1 ? "" : "s"}`;
+  }
+  return `${recipients}. Written on ${formatDate(capsule.createdAt)}.`;
+}
+
+function envelopeFor(current) {
+  const to = current.myRole === "recipient" ? "You" : current.owner && !isOwner() ? "You" : "Future you";
+  const from = author() ? `From ${author()}` : `Sealed ${postmarkDate(current.createdAt)}`;
+  const box = envelope(current, { to, from, greeting: author() ? "Dear friend," : "Dear future me," });
+  box.querySelector(".env-flap").append(waxSeal());
+  return box;
+}
+
+function noteCountText(count) {
+  if (!count) return "No notes inside yet";
+  return count === 1 ? "1 note inside" : `${count} notes inside`;
+}
+
+function members() {
+  const people = (capsule.members || []).map((member) => member.user).filter(Boolean);
+  if (capsule.owner) people.unshift(capsule.owner);
+  if (people.length < 2) return null;
+  const row = el("div", "member-row");
+  row.append(avatarStack(people), el("span", "field-hint", `${people.length} people share this capsule`));
+  return row;
+}
+
+/* ---------- Sealed ---------- */
 function buildCountdown(openAt) {
   const wrap = el("div", "countdown");
   wrap.dataset.openAt = openAt;
@@ -99,11 +127,11 @@ function buildCountdown(openAt) {
   wrap.setAttribute("aria-label", "Time until you can break the seal");
   wrap.setAttribute("aria-live", "off");
 
-  ["days", "hours", "minutes", "seconds"].forEach((unit) => {
+  [["days", "days"], ["hours", "hours"], ["minutes", "min"], ["seconds", "sec"]].forEach(([unit, caption]) => {
     const part = el("div", "countdown-part");
     const value = el("span", "countdown-value", "0");
     value.dataset.unit = unit;
-    part.append(value, el("span", "countdown-unit", unit));
+    part.append(value, el("span", "countdown-unit", caption));
     wrap.append(part);
   });
 
@@ -117,7 +145,7 @@ function updateCountdown(wrap) {
 
   wrap.querySelectorAll(".countdown-value").forEach((node) => {
     const n = time[node.dataset.unit];
-    const value = node.dataset.unit === "days" ? String(n) : String(n).padStart(2, "0");
+    const value = node.dataset.unit === "days" ? n.toLocaleString() : String(n).padStart(2, "0");
     if (node.textContent !== value) node.textContent = value;
   });
   wrap.classList.toggle("has-long-days", String(time.days).length > 3);
@@ -135,36 +163,18 @@ async function tick() {
   }
 }
 
-function buildTitle() {
-  const title = el("h1", "capsule-title", capsule.title);
-  title.tabIndex = -1; // чтобы можно было перевести фокус программно
-  return title;
-}
-
-function metaText() {
-  if (capsule.owner) return `From ${nameOf(capsule.owner)}. Written on ${formatDate(capsule.createdAt)}.`;
-  const count = capsule.recipientCount || 0;
-  let recipients = recipientsText(count);
-  if (isApiCapsuleId(capsuleId)) {
-    recipients = count === 0 ? "No recipients added" : `${count} recipient${count === 1 ? "" : "s"}`;
-  }
-  return `${recipients}. Written on ${formatDate(capsule.createdAt)}.`;
-}
-
-function noteCountText(count) {
-  return count === 1 ? "1 note inside" : `${count} notes inside`;
-}
-
 function buildNoteForm() {
-  const section = el("section", "capsule-insert");
-  const heading = el("h2", "history-title", "Notes from friends");
+  const section = el("section", "side-block");
+  const heading = el("h2", "", "Notes inside");
   const count = el("p", "field-hint", noteCountText(capsule.noteCount || 0));
   section.append(heading, count);
   if (capsule.noteCount >= 20 || (capsule.myRole && !["owner", "contributor"].includes(capsule.myRole))) return section;
 
   const details = el("details", "note-composer");
-  details.append(el("summary", "card-link", "Tuck in a note"));
-  const form = el("form");
+  const summary = el("summary", "button button-secondary");
+  summary.append(icon("note"), "Tuck in a note");
+  details.append(summary);
+  const form = el("form", "note-slip stack");
   form.append(el("p", "field-hint", "Your note stays sealed until the capsule opens."));
   const signature = el("input");
   signature.type = "text";
@@ -173,16 +183,19 @@ function buildNoteForm() {
   signature.required = true;
   const text = el("textarea");
   text.id = "note-text";
+  text.className = "handwritten";
   text.maxLength = 600;
   text.required = true;
-  for (const [input, caption] of [[signature, "Sign your name"], [text, "Your note"]]) {
+  for (const [input, caption] of [[text, "Your note"], [signature, "Sign your name"]]) {
     const label = el("label", "", caption);
     label.htmlFor = input.id;
-    form.append(label, input);
+    const wrap = el("div", "field");
+    wrap.append(label, input);
+    form.append(wrap);
   }
   const submit = el("button", "button", "Seal this note");
   submit.type = "submit";
-  const feedback = el("p", "field-hint");
+  const feedback = el("p", "status-line");
   feedback.setAttribute("role", "status");
   form.append(submit);
   details.append(form);
@@ -208,71 +221,121 @@ function buildNoteForm() {
   return section;
 }
 
+function capsuleHead(kicker) {
+  const head = el("header", "capsule-head");
+  if (kicker) head.append(el("p", "capsule-kicker", kicker));
+  head.append(buildTitle(), el("p", "capsule-meta", metaText()));
+  return head;
+}
+
 function renderSealed() {
-  const card = el("article", "capsule-card is-centered");
-  card.append(buildSeal(), buildTitle(), el("p", "card-meta", metaText()));
+  const page = el("article", "capsule-sealed");
+  page.append(capsuleHead(author() ? `Sent by ${author()}` : "Sealed"));
+  const layout = el("div", "sealed-layout");
+  const art = el("div", "sealed-art");
+  art.append(envelopeFor(capsule));
+  const side = el("div", "sealed-side");
   if (capsule.openAt) {
-    card.append(buildCountdown(capsule.openAt));
-    card.append(el("p", "opens-on", `Opens on ${formatDateTime(capsule.openAt)}`));
+    side.append(el("p", "side-label", "Opens in"), buildCountdown(capsule.openAt),
+      el("p", "opens-on", `On ${formatDateTime(capsule.openAt)}`));
   } else {
-    card.append(el("p", "opens-on", "The opening date is a mystery."),
+    side.append(el("p", "side-label", "Opens"), el("p", "mystery-line", "On a secret date"),
+      el("p", "opens-on", "Only the person who sealed it knows when."),
       button("Check if it’s ready", () => loadCapsule()));
   }
-
-  if (capsule.demo) {
-    card.append(el("p", "demo-note", "Break the seal when the countdown ends."));
-  }
-
+  if (capsule.demo) side.append(el("p", "demo-note", "This example opens when the countdown ends."));
+  const crew = members();
+  if (crew) side.append(crew);
   if (isApiCapsuleId(capsule.id)) {
-    card.append(buildNoteForm());
-    if (capsule.mediaCount !== undefined) card.append(sealedMedia(capsule, `/capsules/${capsule.id.slice(4)}`));
+    side.append(buildNoteForm());
+    if (capsule.mediaCount !== undefined) side.append(sealedMedia(capsule, `/capsules/${capsule.id.slice(4)}`));
   }
-  stage.append(card);
+  layout.append(art, side);
+  page.append(layout);
+  stage.append(page);
+  startTicker();
   // Если часы в браузере спешат, дадим серверу пять секунд перед следующей проверкой.
   const pastLocalDeadline = Date.parse(capsule.openAt) <= Date.now();
   if (capsule.openAt) timerId = setInterval(tick, pastLocalDeadline ? 5000 : 1000);
 }
 
-function renderReady() {
-  const card = el("article", "capsule-card is-centered");
-  card.append(buildSeal(), buildTitle(), el("p", "card-meta", metaText()));
-  card.append(el("p", "ready-text", "The day has come. This capsule is ready to open."));
-
-  if (capsule.noteCount) card.append(el("p", "field-hint", noteCountText(capsule.noteCount)));
-
-  const button = el("button", "button capsule-open-button", "Break the seal");
-  button.type = "button";
-  const error = el("p", "field-error");
-  error.setAttribute("role", "alert");
-  error.hidden = true;
-  button.addEventListener("click", () => breakSeal(card, button, error));
-  if (!capsule.myRole || ["owner", "recipient"].includes(capsule.myRole)) card.append(button, error);
-  else card.append(el("p", "field-hint", "The owner or a recipient can break the seal."));
-
-  stage.append(card);
+/* ---------- Ready: the stage for breaking the seal ---------- */
+function breakButton() {
+  const control = el("button", "break-button");
+  control.type = "button";
+  const ring = el("span", "hold-ring");
+  ring.setAttribute("aria-hidden", "true");
+  control.append(ring, el("span", "break-label", "Break the seal"));
+  return control;
 }
 
-async function breakSeal(card, button, errorBox) {
-  button.disabled = true;
-  errorBox.hidden = true;
+function renderReady({ replay = false } = {}) {
+  const section = el("section", "seal-stage");
+  section.setAttribute("aria-labelledby", "stage-title");
+  const kicker = author() ? `From ${author()}, sealed ${formatDate(capsule.createdAt)}` : `Sealed ${formatDate(capsule.createdAt)}`;
+  const title = buildTitle("stage-title");
+  title.id = "stage-title";
+  section.append(el("p", "stage-kicker", kicker), title);
+  const art = el("div", "stage-envelope");
+  art.append(envelopeFor({ ...capsule, status: "ready" }));
+  section.append(art);
+  if (capsule.noteCount) section.append(el("p", "stage-note", noteCountText(capsule.noteCount)));
 
-  try {
-    capsule = await openCapsule(capsule.id, demoOpenAt);
-  } catch (error) {
-    errorBox.textContent = error.message;
-    errorBox.hidden = false;
-    button.disabled = false;
-    return;
+  const canOpen = replay || !capsule.myRole || ["owner", "recipient"].includes(capsule.myRole);
+  const error = el("p", "field-error stage-error");
+  error.setAttribute("role", "alert");
+  error.hidden = true;
+  if (canOpen) {
+    const control = breakButton();
+    const hint = el("p", "stage-hint", "Press and hold, or press twice.");
+    const tools = el("div", "stage-tools");
+    tools.append(soundToggle());
+    section.append(control, hint, error, tools);
+    const hold = holdToBreak(control, hint, async () => {
+      error.hidden = true;
+      const opening = replay ? Promise.resolve(capsule) : openCapsule(capsule.id, demoOpenAt);
+      try {
+        capsule = await playBreak({ stage: section, opening, preview: letterPreview, reveal: (opened) => {
+          capsule = opened;
+          return renderOpened(true);
+        } });
+      } catch (failure) {
+        error.textContent = `The seal didn’t break. ${failure.message}`;
+        error.hidden = false;
+        hold.reset();
+      }
+    });
+  } else {
+    section.append(el("p", "stage-hint", "Only the person who sealed it or a recipient can break the seal. Check back soon."));
   }
+  stage.append(section);
+}
 
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduceMotion) {
-    renderOpened(true);
-    return;
+// While the letter slides out it already shows the opening words.
+function letterPreview(opened, sheet) {
+  if (!sheet || !opened?.message) return;
+  const first = opened.message.split(/\n+/).slice(0, 3).join(" ");
+  sheet.replaceChildren(el("p", "env-letter-title", opened.title), el("p", "", first));
+}
+
+/* ---------- Opened ---------- */
+function elapsedText(from, to) {
+  const ms = Date.parse(to) - Date.parse(from);
+  if (!Number.isFinite(ms) || ms < 0) return "";
+  const units = [[31557600000, "year"], [2629800000, "month"], [86400000, "day"], [3600000, "hour"], [60000, "minute"]];
+  for (const [size, name] of units) {
+    const n = Math.floor(ms / size);
+    if (n >= 1) return `${n} ${name}${n === 1 ? "" : "s"}`;
   }
+  return "moments";
+}
 
-  card.querySelector(".seal").classList.add("breaking");
-  setTimeout(() => renderOpened(true), 1000);
+function openedLine() {
+  const when = capsule.openedAt || capsule.openAt;
+  if (!when) return "Opened.";
+  const gap = elapsedText(capsule.createdAt, when);
+  const who = author() ? `${author()} wrote it` : "you wrote it";
+  return gap ? `Opened ${formatDate(when)}, ${gap} after ${who}.` : `Opened ${formatDate(when)}.`;
 }
 
 function buildSong(song) {
@@ -282,13 +345,13 @@ function buildSong(song) {
     const art = el("img");
     art.src = song.artwork;
     art.alt = "";
-    art.width = 64;
-    art.height = 64;
+    art.width = 72;
+    art.height = 72;
     box.append(art);
-  }
+  } else box.append(el("span", "song-art-fallback", "♪"));
 
   const info = el("div", "selected-info");
-  info.append(el("p", "song-name", song.title), el("p", "song-artist", song.artist));
+  info.append(el("p", "song-kicker", "The soundtrack"), el("p", "song-name", song.title), el("p", "song-artist", song.artist));
 
   let audio = null;
   if (song.previewUrl) {
@@ -301,11 +364,11 @@ function buildSong(song) {
   const storeUrl = songStoreUrl(song);
   if (storeUrl) {
     const credit = el("p", "field-hint", "Preview courtesy of iTunes. ");
-    const link = el("a", "", "Open in Apple Music");
-    link.href = storeUrl;
-    link.target = "_blank";
-    link.rel = "noopener";
-    credit.append(link);
+    const store = el("a", "", "Open in Apple Music");
+    store.href = storeUrl;
+    store.target = "_blank";
+    store.rel = "noopener";
+    credit.append(store);
     info.append(credit);
   }
 
@@ -328,44 +391,51 @@ function downloadKeepsake() {
     for (const note of capsule.notes) parts.push(`${note.text}\nSigned by ${note.signature}`);
   }
   const url = URL.createObjectURL(new Blob([parts.join("\n\n") + "\n"], { type: "text/plain;charset=utf-8" }));
-  const link = el("a");
-  link.href = url;
+  const anchor = el("a");
+  anchor.href = url;
   const filename = capsule.title.replace(/[<>:"/\\|?*\x00-\x1f]/g, "-").slice(0, 80);
-  link.download = `Time Capsule - ${filename}.txt`;
-  document.body.append(link);
-  link.click();
-  link.remove();
+  anchor.download = `Time Capsule - ${filename}.txt`;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function buildReflection() {
-  const section = el("section", "capsule-insert memory-entry");
+  const section = el("section", "looking-back");
   section.id = "looking-back";
-  section.append(el("h2", "history-title", "Looking back"));
+  section.append(el("h2", "", "Then and now"));
+  const pair = el("div", "then-now");
   if (capsule.prediction) {
-    section.append(el("h3", "memory-label", "My prediction"), el("p", "memory-text", capsule.prediction));
+    const then = el("div", "then-card");
+    then.append(el("h3", "", "What you predicted"), el("p", "handwritten", capsule.prediction));
+    pair.append(then);
   }
-  const saved = el("p", "memory-text", capsule.reflection || "");
-  const label = el("h3", "memory-label", "What happened");
+  const now = el("div", "now-card");
+  const label = el("h3", "", "What happened");
+  const saved = el("p", "handwritten", capsule.reflection || "");
+  const empty = el("p", "field-hint", "Nothing written yet.");
   const details = el("details", "note-composer");
-  const toggle = el("summary", "card-link");
-  const form = el("form");
+  const toggle = el("summary", "text-button");
+  const form = el("form", "stack");
   const input = el("textarea");
   input.id = "reflection";
+  input.className = "handwritten";
   input.required = true;
   input.maxLength = 1500;
   const prompt = el("label", "", "What do you want to remember about today?");
   prompt.htmlFor = input.id;
   const submit = el("button", "button", "Save reflection");
   submit.type = "submit";
-  const feedback = el("p", "field-hint");
+  const feedback = el("p", "status-line");
   feedback.setAttribute("role", "status");
 
   function showSaved() {
-    label.hidden = saved.hidden = !capsule.reflection;
+    saved.hidden = !capsule.reflection;
+    empty.hidden = Boolean(capsule.reflection);
     saved.textContent = capsule.reflection || "";
     input.value = saved.textContent;
-    toggle.textContent = capsule.reflection ? "Edit reflection" : "Add a reflection";
+    toggle.textContent = capsule.reflection ? "Edit reflection" : "Write what happened";
   }
   showSaved();
   input.addEventListener("input", () => input.setCustomValidity(""));
@@ -396,63 +466,127 @@ function buildReflection() {
   });
   form.append(prompt, input, submit);
   details.append(toggle, form);
-  section.append(label, saved);
-  if (signedIn && (!capsule.myRole || capsule.myRole === "owner")) section.append(details, feedback);
+  now.append(label, saved, empty);
+  if (signedIn && isOwner()) now.append(details, feedback);
+  pair.append(now);
+  section.append(pair);
   return section;
+}
+
+function buildNotes() {
+  const notes = el("section", "notes");
+  notes.append(el("h2", "", "Notes tucked inside"));
+  const slips = el("div", "slips");
+  for (const note of capsule.notes) {
+    const quote = el("blockquote", "slip");
+    quote.append(el("p", "handwritten", note.text), el("footer", "", note.signature));
+    slips.append(quote);
+  }
+  notes.append(slips);
+  return notes;
 }
 
 function renderOpened(justOpened) {
   clearInterval(timerId);
   stage.replaceChildren();
+  const items = [];
+  const page = el("article", "capsule-opened");
 
-  const card = el("article", justOpened ? "capsule-card reveal" : "capsule-card");
+  const head = el("header", "opened-head");
+  const stampBox = el("div", "opened-stamp");
+  const mark = stamp({ ...capsule, status: "opened" }, { href: null, size: "sm", from: null });
+  if (justOpened) mark.classList.add("is-cancelling");
+  stampBox.append(mark);
+  const words = el("div", "opened-words");
   const title = buildTitle();
-  card.append(title, el("p", "card-meta", metaText()));
+  const by = el("p", "capsule-meta");
+  words.append(title, el("p", "opened-line", openedLine()));
+  if (capsule.owner && !isOwner()) {
+    by.append("From ", link(nameOf(capsule.owner), profileUrl(capsule.owner)), `. Written on ${formatDate(capsule.createdAt)}.`);
+    words.append(by);
+  } else if (!capsule.owner) {
+    by.textContent = metaText();
+    words.append(by);
+  }
+  const tools = el("div", "opened-tools");
+  const replay = button("Replay opening", () => replayOpening(), "text-button");
+  const download = el("button", "text-button keepsake");
+  download.type = "button";
+  download.append(icon("download"), "Download keepsake");
+  download.addEventListener("click", downloadKeepsake);
+  tools.append(replay, download);
+  head.append(stampBox, words, tools);
+  page.append(head);
 
-  const letter = el("div", "letter-body");
-  (capsule.message || "").split(/\n+/).forEach((line) => letter.append(el("p", "", line)));
-  card.append(letter);
+  const letter = el("div", "letter-sheet");
+  const body = el("div", "letter");
+  (capsule.message || "").split(/\n+/).forEach((line) => body.append(el("p", "", line)));
+  letter.append(body);
+  page.append(letter);
 
   let audio = null;
   if (capsule.song) {
     const song = buildSong(capsule.song);
     audio = song.audio;
-    card.append(song.box);
+    if (justOpened && audio) {
+      const play = button("Play the song", () => audio.play().catch(() => {}), "button button-primary play-offer");
+      audio.addEventListener("play", () => play.remove(), { once: true });
+      song.box.append(play);
+    }
+    song.box.classList.add("reveal-item");
+    items.push(song.box);
+    page.append(song.box);
   }
-
+  if (capsule.media?.length) {
+    const gallery = mediaGallery(capsule.media);
+    items.push(gallery);
+    page.append(gallery);
+  }
   if (capsule.notes?.length) {
-    const notes = el("section", "capsule-insert");
-    notes.append(el("h2", "history-title", "Notes from friends"));
-    for (const note of capsule.notes) {
-      const quote = el("blockquote", "signed-note");
-      quote.append(el("p", "", note.text), el("footer", "field-hint", note.signature));
-      notes.append(quote);
-    }
-    card.append(notes);
+    const notes = buildNotes();
+    items.push(notes);
+    page.append(notes);
   }
-  if (capsule.media?.length) card.append(mediaGallery(capsule.media));
-  if (capsule.prediction || capsule.reflection || (signedIn && isApiCapsuleId(capsule.id) && (!capsule.myRole || capsule.myRole === "owner"))) {
-    card.append(buildReflection());
+  if (capsule.prediction || capsule.reflection || (signedIn && isApiCapsuleId(capsule.id) && isOwner())) {
+    const reflection = buildReflection();
+    items.push(reflection);
+    page.append(reflection);
   }
-  const download = el("button", "button button-secondary keepsake", "Download keepsake (.txt)");
-  download.type = "button";
-  download.addEventListener("click", downloadKeepsake);
-  card.append(download);
   if (isApiCapsuleId(capsule.id)) {
-    if (signedIn) card.append(capsuleSocial(capsule, `/capsules/${capsule.id.slice(4)}`));
-    else {
-      const signIn = el("a", "quiet-link", "Log in to react or comment");
+    if (signedIn) {
+      const social = capsuleSocial(capsule, `/capsules/${capsule.id.slice(4)}`);
+      items.push(social);
+      page.append(social);
+    } else {
+      const signIn = el("a", "button button-secondary", "Log in to react or comment");
       signIn.href = loginUrl();
-      card.append(signIn);
+      items.push(signIn);
+      page.append(signIn);
     }
   }
-  stage.append(card);
-  title.focus({ preventScroll: true });
+  stage.append(page);
+  if (!justOpened) title.focus({ preventScroll: true });
+  if (capsule.openAt) loadHistory();
 
-  // При повторном просмотре песню запускает сам читатель.
-  if (justOpened && audio) {
-    audio.play().catch(() => {});
-  }
+  return {
+    root: page,
+    letter,
+    title: words,
+    items: [stampBox, tools, ...items],
+    after() {
+      title.focus({ preventScroll: true });
+      // При повторном просмотре песню запускает сам читатель.
+      if (audio) audio.play().catch(() => {});
+    },
+  };
+}
+
+function replayOpening() {
+  clearInterval(timerId);
+  stage.replaceChildren();
+  window.scrollTo({ top: 0, behavior: "instant" });
+  renderReady({ replay: true });
+  stage.querySelector(".break-button")?.focus();
 }
 
 function render() {
@@ -491,11 +625,11 @@ function buildEvent(event) {
   const page = event.pages && event.pages[0];
   const url = page && page.content_urls && page.content_urls.desktop && page.content_urls.desktop.page;
   if (url && url.startsWith("https://en.wikipedia.org/")) {
-    const link = el("a", "card-link", "Read on Wikipedia");
-    link.href = url;
-    link.target = "_blank";
-    link.rel = "noopener";
-    text.append(link);
+    const anchor = el("a", "", "Read on Wikipedia");
+    anchor.href = url;
+    anchor.target = "_blank";
+    anchor.rel = "noopener";
+    text.append(anchor);
   }
 
   item.append(text);
@@ -516,10 +650,10 @@ async function loadHistory() {
 
   const dayLabel = date.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
   historyBox.hidden = false;
-  historyBox.replaceChildren(el("h2", "history-title", `On ${dayLabel} in history`));
+  historyBox.replaceChildren(el("h2", "", `Also on ${dayLabel}`));
 
   const body = el("div", "history-body");
-  body.append(el("p", "status-text", "Looking through the archives…"));
+  body.append(el("p", "loading", "Looking through the archives…"));
   historyBox.append(body);
 
   try {
@@ -533,7 +667,7 @@ async function loadHistory() {
     body.replaceChildren();
 
     if (events.length === 0) {
-      body.append(el("p", "status-text", "No events found for this day."));
+      body.append(el("p", "field-hint", "No events found for this day."));
       return;
     }
 
@@ -542,7 +676,7 @@ async function loadHistory() {
     body.append(list, el("p", "history-source", "Source: Wikipedia"));
   } catch (error) {
     historyLoadedFor = null; // чтобы можно было повторить
-    body.replaceChildren(el("p", "status-text", `Couldn’t load events for this day. ${error.message}`));
+    body.replaceChildren(el("p", "field-hint", `Couldn’t load events for this day. ${error.message}`));
     const retry = el("button", "button button-secondary", "Try again");
     retry.addEventListener("click", () => loadHistory());
     body.append(retry);
