@@ -18,3 +18,4 @@ Status: spec committed; workers launching.
 - Steered redesign worker: break-the-seal = showpiece (press-hold, seal crack, particles, 3D flap, letter rise, replay). Deck worker (Claude Opus) building presentation/defense.html in English; screenshots slot presentation/img/*.png to fill after redesign.
 - Deck merged (76f73e8): 22 slides Night Airmail, img slots empty -> fill after redesign.
 - Redesign merged+deployed (e37a237 + Dockerfile img fix). Persona audit (Gemini Neon) running. TODO after refinements: capture clean viewport screenshots into presentation/img/{landing,home,create,break-seal-1,break-seal-2,capsule-open,feed,friends,profile,mobile}.png; seed prod demo account.
+- Audit (25 findings) triaged -> 3 workers: Codex backend refine, Claude frontend UX refine (port 8300), Claude deck refine. Then: merge, tests, deploy, clean screenshots into presentation/img, prod demo seed (TC_BASE_URL), final re-audit.
