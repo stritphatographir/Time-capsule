@@ -5,3 +5,10 @@ Workers (Codex gpt-6.2-sol): A backend, B frontend, C deploy — separate worktr
 Test DB: docker container `tc-testdb` on 127.0.0.1:5433 (user capsule / testpass), DBs capsules_test_a/b/c.
 Deploy target: ubuntu@92.5.171.120 (key ~/Downloads/ssh-key-2026-11-07.key), host timecapsule.ailab-sdu.com.
 Status: spec committed; workers launching.
+- Deploy kit DONE: branch t3/add-production-deployment @ fd84651 (docker amd64+arm64 OK, local stack healthy).
+- Tunnel `timecapsule` id d9c732c6-8085-44a6-ba57-14b609a21fb6; token at ~/.cloudflared/timecapsule.token. DNS: timecapsule + time-capsule (user adding) CNAME -> tunnel. Ingress must serve both hostnames -> http://localhost:8010.
+- After merge TODO: redirect `/` -> `/app/` in main.py.
+- User: Claude audits GPT frontend design after it finishes; decide polish vs redesign of visual layer (keep JS).
+- Backend DONE 9596ee9 (92 tests pass, alembic 5d275d99ea11). Merged backend+deploy into local branch v2-integration. Gemini Neon reviewing backend. Deviation: /media hidden even for owner while sealed.
+- BRANCH RULE: teammate (balausa-2007) does Assignment 8 frontend auth on `main`. ALL v2 work stays on branch `v2`; never push/merge v2 into main. After her submission, merge main into v2 keeping her commits. Deploy from v2.
+- User asked: Google SSO, defense deck (frontend-slides, stages per week), client/teacher audit+refine loop. Budget: Claude full 5h window, Codex to 50% weekly, agy any.
