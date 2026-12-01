@@ -5,24 +5,43 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Friends | Time Capsule</title>
   <script src="js/theme.js"></script>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600;6..72,700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Literata:ital,opsz,wght@0,7..72,400;1,7..72,400&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
   <header id="site-header" class="site-header"></header>
-  <main id="main" class="page narrow">
-    <h1>Friends</h1>
-    <form id="people-search" class="search-row">
-      <label>Find people <input name="q" type="search" placeholder="Username or display name" required></label>
-      <button class="button" type="submit">Search</button>
-    </form>
-    <section id="people-results" class="list-region" aria-live="polite"></section>
-    <p id="friend-status" role="status"></p>
-    <section class="ledger"><h2>Incoming requests</h2><div id="incoming">Loading…</div></section>
-    <section class="ledger"><h2>Outgoing requests</h2><div id="outgoing">Loading…</div></section>
-    <section class="ledger"><h2>Friends list</h2><div id="friends">Loading…</div></section>
+  <main id="main" class="page">
+    <div class="page-title"><h1>Friends</h1></div>
+    <div class="friends-layout">
+      <div class="friends-main">
+        <form id="people-search" class="search-row" role="search">
+          <label for="people-q">Find people</label>
+          <div class="search-field">
+            <input id="people-q" name="q" type="search" placeholder="Username or display name" required>
+            <button class="button" type="submit">Search</button>
+          </div>
+        </form>
+        <section id="people-results" class="people-results" aria-live="polite"></section>
+        <p id="friend-status" class="status-line" role="status"></p>
+        <section class="section" aria-labelledby="friends-title">
+          <div class="section-head"><h2 id="friends-title">Your friends</h2></div>
+          <div id="friends" class="people-grid"><p class="loading">Loading…</p></div>
+        </section>
+      </div>
+      <aside class="friends-aside">
+        <section aria-labelledby="incoming-title">
+          <div class="section-head"><h2 id="incoming-title">Requests for you</h2></div>
+          <div id="incoming" class="request-list"><p class="loading">Loading…</p></div>
+        </section>
+        <section class="section" aria-labelledby="outgoing-title">
+          <div class="section-head"><h2 id="outgoing-title">Waiting on them</h2></div>
+          <div id="outgoing" class="request-list"><p class="loading">Loading…</p></div>
+        </section>
+      </aside>
+    </div>
   </main>
   <script type="module" src="js/friends.js"></script>
 </body>

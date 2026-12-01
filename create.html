@@ -5,83 +5,99 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>New capsule | Time Capsule</title>
   <script src="js/theme.js"></script>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600;6..72,700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Literata:ital,opsz,wght@0,7..72,400;1,7..72,400&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
   <header id="site-header" class="site-header"></header>
-  <main id="main" class="page narrow">
-    <h1>New capsule</h1>
-    <ol id="composer-steps" class="composer-steps" aria-label="Composer progress">
-      <li>Template</li><li>Letter</li><li>Delivery</li><li>Review</li>
+  <main id="main" class="page composer">
+    <div class="page-title"><h1>New capsule</h1></div>
+    <ol id="composer-steps" class="route route-steps" aria-label="Composer progress">
+      <li><span class="route-step">1</span><span>Write</span></li>
+      <li><span class="route-step">2</span><span>Attach</span></li>
+      <li><span class="route-step">3</span><span>Address</span></li>
+      <li><span class="route-step">4</span><span>Seal</span></li>
     </ol>
     <form id="capsule-form" novalidate>
       <section class="composer-panel" data-step>
-        <h2 tabindex="-1">Choose a template</h2>
-        <div id="templates" class="template-grid"></div>
-      </section>
-      <section class="composer-panel" data-step hidden>
         <h2 tabindex="-1">Write your letter</h2>
-        <div class="writing-paper stack">
-          <label>Title <input id="title" name="title" maxlength="100" required></label>
+        <fieldset class="template-field">
+          <legend class="label">Start from an occasion</legend>
+          <div id="templates" class="template-row"></div>
+        </fieldset>
+        <div class="letter-sheet stack">
+          <label>Title <input id="title" name="title" maxlength="100" required placeholder="Me at 30"></label>
           <p class="field-error" id="title-error" hidden></p>
-          <label>Letter <textarea id="message" name="message" maxlength="5000" aria-describedby="char-count" required></textarea></label>
+          <label>Letter <textarea id="message" name="message" class="letter-input" maxlength="5000" aria-describedby="char-count" required placeholder="Dear future me,"></textarea></label>
           <p class="field-hint" id="char-count">0 / 5000</p>
           <p class="field-error" id="message-error" hidden></p>
-          <label>My prediction (optional) <input id="prediction" maxlength="240" aria-describedby="prediction-hint"></label>
-          <p class="field-hint" id="prediction-hint">What do you think will be different when this opens?</p>
+          <label>Your prediction (optional) <input id="prediction" class="letter-line" maxlength="240" aria-describedby="prediction-hint"></label>
+          <p class="field-hint" id="prediction-hint">What do you think will be different when this opens? You’ll see it next to what really happened.</p>
           <p class="field-error" id="prediction-error" hidden></p>
         </div>
-        <fieldset class="song-box">
-          <legend>Song (optional)</legend>
+      </section>
+      <section class="composer-panel" data-step hidden>
+        <h2 tabindex="-1">Attach something</h2>
+        <p class="lede">All optional. Everything stays sealed with the letter.</p>
+        <fieldset class="panel-box">
+          <legend>A song</legend>
           <div class="song-search">
             <input id="song-query" type="search" placeholder="Song or artist" aria-label="Search for a song" autocomplete="off">
             <button type="button" id="song-search-button" class="button button-secondary">Search</button>
           </div>
-          <p id="song-status" class="search-status" aria-live="polite"></p>
+          <p id="song-status" class="status-line" aria-live="polite"></p>
           <ul id="song-results" class="song-results"></ul>
-          <div id="selected-song" class="selected-song" aria-live="polite" hidden></div>
+          <div id="selected-song" class="song-card selected-song" aria-live="polite" hidden></div>
         </fieldset>
-        <fieldset class="song-box">
-          <legend>Photos and a voice memo (optional)</legend>
-          <label>Add photos <input id="photos" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
+        <fieldset class="panel-box">
+          <legend>Photos and a voice memo</legend>
+          <div class="attach-actions">
+            <label class="file-pick">Add photos <input id="photos" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
+            <button id="record" type="button" class="button button-secondary">Record voice memo</button>
+          </div>
           <p class="field-hint">Up to 10 attachments, 10 MB each.</p>
-          <button id="record" type="button" class="button button-secondary">Record voice memo</button>
-          <p id="media-status" role="status"></p>
+          <p id="media-status" class="status-line" role="status"></p>
           <ul id="attachments" class="attachment-list"></ul>
         </fieldset>
       </section>
       <section class="composer-panel stack" data-step hidden>
-        <h2 tabindex="-1">Set the delivery</h2>
-        <label>Opens on <input id="openAt" name="openAt" type="datetime-local" required aria-describedby="opening-hint"></label>
-        <p class="field-hint" id="opening-hint">Your local time. Pick at least one minute from now.</p>
-        <p class="field-error" id="openAt-error" hidden></p>
-        <label class="check-line"><input id="mystery" type="checkbox"> Keep the opening date a mystery for others</label>
-        <fieldset class="song-box">
+        <h2 tabindex="-1">Address it</h2>
+        <div class="panel-box stack">
+          <label>Opens on <input id="openAt" name="openAt" type="datetime-local" required aria-describedby="opening-hint"></label>
+          <p class="field-hint" id="opening-hint">Your local time. Pick at least one minute from now.</p>
+          <p class="field-error" id="openAt-error" hidden></p>
+          <label class="check-line"><input id="mystery" type="checkbox"> Keep the opening date a secret from everyone else</label>
+        </div>
+        <fieldset class="panel-box">
           <legend>Who is it for?</legend>
-          <div id="delivery" role="status">Loading friends…</div>
+          <div id="delivery" role="status"><p class="loading">Loading friends…</p></div>
         </fieldset>
-        <label>Who can read it after it opens?
-          <select id="visibility">
-            <option value="private">Only me and capsule members</option>
-            <option value="friends">My friends and capsule members</option>
-            <option value="public">Anyone with the link</option>
-          </select>
-        </label>
+        <div class="panel-box">
+          <label>Who can read it after it opens?
+            <select id="visibility">
+              <option value="private">Only me and the people it’s addressed to</option>
+              <option value="friends">My friends too</option>
+              <option value="public">Anyone with the link</option>
+            </select>
+          </label>
+        </div>
       </section>
       <section class="composer-panel" data-step hidden>
-        <h2 tabindex="-1">Review and seal</h2>
-        <div id="review" class="writing-paper"></div>
-        <div id="composer-wax" class="wax-mark" aria-hidden="true">TC</div>
+        <h2 tabindex="-1">Check it and seal it</h2>
+        <div class="seal-layout">
+          <div id="seal-preview" class="seal-preview" aria-hidden="true"></div>
+          <div id="review" class="review"></div>
+        </div>
       </section>
-      <p id="result" class="field-error" role="alert" tabindex="-1" hidden></p>
-      <div class="form-actions action-row">
+      <p id="result" class="field-error form-result" role="alert" tabindex="-1" hidden></p>
+      <div class="form-actions">
         <button id="previous" type="button" class="button button-secondary" hidden>Back</button>
         <button id="advance" type="button" class="button" hidden>Continue</button>
-        <button type="submit" class="button" hidden>Seal capsule</button>
-        <a id="finish" class="quiet-link" hidden>View capsule</a>
+        <button type="submit" class="button button-primary" hidden>Seal capsule</button>
+        <a id="finish" class="button button-secondary" hidden>View capsule</a>
       </div>
     </form>
   </main>

@@ -5,26 +5,41 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Your capsules | Time Capsule</title>
   <script src="js/theme.js"></script>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600;6..72,700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Literata:ital,opsz,wght@0,7..72,400;1,7..72,400&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
   <header id="site-header" class="site-header"></header>
   <main id="main" class="page">
-    <div class="page-heading"><h1>Your capsules</h1><a href="create.html" class="button">New capsule</a></div>
-    <div id="stats" class="stats-strip" aria-label="Capsule stats"></div>
-    <section class="ledger"><h2>Ready to open</h2><div id="ready" aria-live="polite">Loading…</div></section>
-    <section class="ledger"><h2>Opening soon</h2><div id="soon">Loading…</div></section>
-    <section class="ledger"><h2>Inbox</h2><div id="inbox">Loading…</div></section>
-    <section class="ledger">
-      <h2>Archive</h2>
+    <div class="page-title">
+      <div>
+        <h1 id="greeting">Your capsules</h1>
+        <p class="lede" id="next-open" aria-live="polite"></p>
+      </div>
+    </div>
+    <dl id="stats" class="stats-strip" aria-label="Capsule stats"></dl>
+    <section class="section" id="ready-section" aria-labelledby="ready-title" hidden>
+      <div class="section-head"><h2 id="ready-title">Ready to open</h2><p>The day has come for these.</p></div>
+      <div id="ready" class="ready-list" aria-live="polite"></div>
+    </section>
+    <section class="section" aria-labelledby="soon-title">
+      <div class="section-head"><h2 id="soon-title">In transit</h2><p>Sealed and travelling to their opening day.</p></div>
+      <div id="soon" class="stamp-grid"><p class="loading">Loading…</p></div>
+    </section>
+    <section class="section" aria-labelledby="inbox-title">
+      <div class="section-head"><h2 id="inbox-title">Inbox</h2><p>Capsules friends sent you or asked you to fill.</p></div>
+      <div id="inbox" class="row-list"><p class="loading">Loading…</p></div>
+    </section>
+    <section class="section" aria-labelledby="archive-title">
+      <div class="section-head"><h2 id="archive-title">All your capsules</h2></div>
       <div class="filter-row">
-        <label>Search by title <input id="archive-query" type="search"></label>
+        <label>Search by title <input id="archive-query" type="search" placeholder="Title"></label>
         <label>Status <select id="archive-status"><option value="">All</option><option value="sealed">Sealed</option><option value="ready">Ready</option><option value="opened">Opened</option></select></label>
       </div>
-      <div id="archive" aria-live="polite">Loading…</div>
+      <div id="archive" class="row-list" aria-live="polite"><p class="loading">Loading…</p></div>
     </section>
   </main>
   <script type="module" src="js/home.js"></script>

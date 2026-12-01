@@ -1,5 +1,5 @@
 import { errorText, requestApi, requireAuth, sendJson } from "./api.js";
-import { button, el, person, showList } from "./ui.js";
+import { button, el, emptyState, person, showList, timeTag } from "./ui.js";
 import "./nav.js";
 
 const $ = (id) => document.getElementById(id);
@@ -10,7 +10,7 @@ let self;
 let friendData;
 let people = [];
 
-function action(label, operation, success) {
+function action(label, operation, success, className = "button button-secondary button-small") {
   const control = button(label, async () => {
     control.disabled = true;
     try {
@@ -22,13 +22,15 @@ function action(label, operation, success) {
     } finally {
       control.disabled = false;
     }
-  }, "text-button");
+  }, className);
   return control;
 }
 
 function userRow(user, ...actions) {
   const row = el("div", "person-row");
-  row.append(person(user), ...actions);
+  const controls = el("div", "person-actions");
+  controls.append(...actions);
+  row.append(person(user, "lg"), controls);
   return row;
 }
 
@@ -39,33 +41,46 @@ function showSearch() {
     const pending = friendData?.outgoing.some((request) => same(request.to));
     const incoming = friendData?.incoming.some((request) => same(request.from));
     if (user.username === self?.username || existing || pending) {
-      return userRow(user, el("small", "field-hint", existing ? "Friend" : pending ? "Request sent" : "You"));
+      return userRow(user, el("span", "person-state", existing ? "Friends" : pending ? "Request sent" : "That’s you"));
     }
-    return userRow(user, action(incoming ? "Accept" : "Add friend",
+    return userRow(user, action(incoming ? "Accept request" : "Add friend",
       () => sendJson("/friends/requests", "POST", { username: user.username }),
-      incoming ? "Friend request accepted." : "Friend request sent."));
-  }, "No people match that search.");
+      incoming ? "Friend request accepted." : "Friend request sent.", "button button-small"));
+  }, "Nobody matches that search. Check the spelling, or search by username.");
+}
+
+function friendTile(user) {
+  const tile = el("div", "friend-tile");
+  const remove = action("Remove", () => {
+    if (!window.confirm(`Remove @${user.username} from your friends?`)) return Promise.reject(new Error("Friend kept."));
+    return requestApi(`/friends/${encodeURIComponent(user.username)}`, { method: "DELETE" });
+  }, "Friend removed.", "text-button is-danger");
+  remove.setAttribute("aria-label", `Remove @${user.username} from friends`);
+  tile.append(person(user, "lg"), remove);
+  return tile;
 }
 
 async function load() {
   const [friends, requests] = await Promise.allSettled([requestApi("/friends"), requestApi("/friends/requests")]);
   const requestUrl = (id) => `/friends/requests/${encodeURIComponent(id)}`;
   if (friends.status === "fulfilled") {
-    showList($("friends"), friends.value, (user) => userRow(user, action("Remove friend", () => {
-      if (!window.confirm(`Remove @${user.username} from your friends?`)) return Promise.reject(new Error("Friend kept."));
-      return requestApi(`/friends/${encodeURIComponent(user.username)}`, { method: "DELETE" });
-    }, "Friend removed.")), "Your friends will appear here.");
+    showList($("friends"), friends.value, friendTile,
+      emptyState("No friends yet. Search for someone by username to send a request."));
   } else $("friends").textContent = `Couldn’t load friends. ${friends.reason.message}`;
   if (requests.status === "fulfilled") {
     const { incoming, outgoing } = requests.value;
-    showList($("incoming"), incoming, (request) => userRow(request.from,
-      action("Accept", () => requestApi(`${requestUrl(request.id)}/accept`, { method: "POST" }), "Friend request accepted."),
-      action("Decline", () => requestApi(requestUrl(request.id), { method: "DELETE" }), "Friend request declined.")),
-    "No incoming requests.");
+    showList($("incoming"), incoming, (request) => {
+      const row = userRow(request.from,
+        action("Accept", () => requestApi(`${requestUrl(request.id)}/accept`, { method: "POST" }), "Friend request accepted.", "button button-small"),
+        action("Decline", () => requestApi(requestUrl(request.id), { method: "DELETE" }), "Friend request declined."));
+      row.querySelector(".person-names")?.append(timeTag(request.createdAt));
+      return row;
+    }, "No requests right now.");
     showList($("outgoing"), outgoing, (request) => userRow(request.to,
-      action("Cancel request", () => requestApi(requestUrl(request.id), { method: "DELETE" }), "Request canceled.")),
-    "No outgoing requests.");
+      action("Cancel", () => requestApi(requestUrl(request.id), { method: "DELETE" }), "Request canceled.", "text-button")),
+    "You haven’t sent any requests that are still waiting.");
     friendData = { friends: friends.value || [], incoming, outgoing };
+    $("incoming-title").textContent = incoming.length ? `Requests for you (${incoming.length})` : "Requests for you";
   } else {
     $("incoming").textContent = $("outgoing").textContent = `Couldn’t load requests. ${requests.reason.message}`;
   }
@@ -81,7 +96,7 @@ if (requireAuth()) {
     if (!q) return;
     const submit = search.querySelector("button");
     submit.disabled = true;
-    searchResults.textContent = "Searching…";
+    searchResults.replaceChildren(el("p", "loading", "Searching…"));
     feedback.textContent = "";
     try {
       people = await requestApi(`/users/search?${new URLSearchParams({ q })}`);
