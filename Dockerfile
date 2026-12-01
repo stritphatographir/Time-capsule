@@ -4,7 +4,7 @@ WORKDIR /source
 COPY . .
 # Collect optional asset directories without requiring empty placeholders.
 RUN mkdir /frontend && cp ./*.html /frontend/ && cp capsules.json /frontend/ && \
-    for dir in css js assets fonts; do \
+    for dir in css js img assets fonts presentation; do \
       if [ -d "$dir" ]; then cp -R "$dir" /frontend/; fi; \
     done
 
