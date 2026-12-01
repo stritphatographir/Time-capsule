@@ -4,7 +4,7 @@ Date: 2026-12-01. Owner: Amir. Status: approved to build (the user asked for an 
 
 ## Intent
 
-Turn the course prototype into a product that feels like a startup launch: people write letters to the future, send them to friends, build group capsules together, and see a friends feed when capsules seal and open. The PostgreSQL, JWT and Alembic foundation stays. The site goes live at `https://timecapsule.ailab-sdu.com` on the user's Oracle server.
+Turn the course prototype into a product that feels like a startup launch: people write letters to the future, send them to friends, build group capsules together, and see a friends feed when capsules seal and open. The PostgreSQL, JWT and Alembic foundation stays. The site goes live at `https://time-capsule.ailab-sdu.com/app/` on the user's Oracle server.
 
 ## Goals
 
@@ -138,7 +138,7 @@ Design direction (the builder's call, following the `frontend-design` skill): wa
 - `Dockerfile` (python:3.13-slim, multi-arch, works on arm64). The entrypoint runs `alembic upgrade head` and then uvicorn.
 - `compose.prod.yaml`: `db` (postgres:17 with a volume) and `app` (bound to `127.0.0.1:8010`, a `media` volume), configured from `.env`. `.env.example` is committed; `.env` is not.
 - `DEPLOY.md`: Oracle Ubuntu 24.04 arm64 steps, plus routing a Cloudflare tunnel hostname to `http://localhost:8010`.
-- Target: `ubuntu@92.5.171.120`, hostname `timecapsule.ailab-sdu.com`.
+- Target: `ubuntu@92.5.171.120`, hostname `time-capsule.ailab-sdu.com`.
 
 ## Left to the builders
 
