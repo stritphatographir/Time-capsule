@@ -14,7 +14,9 @@ def test_fastapi_serves_the_frontend_and_keeps_the_api_routes(client):
     assert isinstance(client.get("/app/capsules.json").json(), list)
     assert client.get("/app", follow_redirects=False).headers["Location"].endswith("/app/")
 
-    assert client.get("/").json()["docs"] == "/docs"
+    redirect = client.get("/", follow_redirects=False)
+    assert redirect.status_code == 307
+    assert redirect.headers["Location"] == "/app/"
     assert client.get("/docs").status_code == 200
     assert client.get("/healthz").json() == {"status": "ok"}
     assert client.get("/capsules").json() == []

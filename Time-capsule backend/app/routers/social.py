@@ -81,8 +81,10 @@ def remove_reaction(db: DB, user: CurrentUser, capsule_id: CapsuleId):
 
 
 @router.get("/capsules/{capsule_id}/comments", response_model=list[CommentOut])
-def comments(db: DB, user: CurrentUser, capsule_id: CapsuleId):
-    return social_service.list_comments(db, user, capsule_id)
+def comments(db: DB, user: CurrentUser, capsule_id: CapsuleId,
+             limit: Annotated[int, Query(ge=1, le=100)] = 50,
+             before: Annotated[int | None, Query(ge=1)] = None):
+    return social_service.list_comments(db, user, capsule_id, limit, before)
 
 
 @router.post("/capsules/{capsule_id}/comments", response_model=CommentOut, status_code=201)

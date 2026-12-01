@@ -142,15 +142,21 @@ class Media(Base):
 
 class Activity(Base):
     __tablename__ = "activities"
+    __table_args__ = (
+        CheckConstraint("type IN ('sealed', 'opened', 'friends')", name="valid_activity_type"),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     type: Mapped[str] = mapped_column(String(10))
     actor_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    friend_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    friend_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     capsule_id: Mapped[int | None] = mapped_column(ForeignKey("capsules.id", ondelete="CASCADE"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     actor: Mapped[User] = relationship(foreign_keys=[actor_id])
     friend: Mapped[User | None] = relationship(foreign_keys=[friend_id])
     capsule: Mapped[Capsule | None] = relationship()
+
+
+Index("ix_activities_actor_feed", Activity.actor_id, Activity.created_at.desc(), Activity.id.desc())
 
 
 class Reaction(Base):

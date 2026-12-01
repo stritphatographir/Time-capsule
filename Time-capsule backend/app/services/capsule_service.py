@@ -23,6 +23,11 @@ from app.services.social_common import friend_ids, notify, record_activity, utcn
 # Для короткого показа можно задать CAPSULE_MIN_LEAD_SECONDS=5.
 MIN_LEAD = timedelta(seconds=int(os.getenv("CAPSULE_MIN_LEAD_SECONDS", "60")))
 MAX_LEAD = timedelta(days=365 * 50)
+CARD_LOADERS = (
+    selectinload(Capsule.owner),
+    selectinload(Capsule.members),
+    selectinload(Capsule.recipients),
+)
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -100,30 +105,72 @@ def member_roles(row, user):
     return {member.role for member in row.members if member.user_id == user.id}
 
 
+def _batch_counts(db, model, ids):
+    if not ids:
+        return {}
+    return dict(db.execute(select(model.capsule_id, func.count()).where(
+        model.capsule_id.in_(ids),
+    ).group_by(model.capsule_id)).tuples().all())
+
+
+def _batch_reactions(db, ids, user):
+    if not ids:
+        return {}, {}
+    counts = {}
+    for capsule_id, emoji, count in db.execute(
+        select(Reaction.capsule_id, Reaction.emoji, func.count()).where(
+            Reaction.capsule_id.in_(ids),
+        ).group_by(Reaction.capsule_id, Reaction.emoji)
+    ):
+        counts.setdefault(capsule_id, dict.fromkeys(get_args(Emoji), 0))[emoji] = count
+    mine = {}
+    if user is not None:
+        mine = dict(db.execute(select(Reaction.capsule_id, Reaction.emoji).where(
+            Reaction.capsule_id.in_(ids), Reaction.user_id == user.id,
+        )).tuples().all())
+    return counts, mine
+
+
+def _reaction_fields(counts, mine, capsule_id):
+    return {
+        "reaction_counts": counts.get(capsule_id) or dict.fromkeys(get_args(Emoji), 0),
+        "my_reaction": mine.get(capsule_id),
+    }
+
+
 def reaction_data(db, capsule_id, user):
-    counts = dict.fromkeys(get_args(Emoji), 0)
-    counts.update(db.execute(select(Reaction.emoji, func.count()).where(
-        Reaction.capsule_id == capsule_id,
-    ).group_by(Reaction.emoji)).tuples().all())
-    mine = db.get(Reaction, (capsule_id, user.id)) if user is not None else None
-    return {"reaction_counts": counts, "my_reaction": mine.emoji if mine else None}
+    counts, mine = _batch_reactions(db, [capsule_id], user)
+    return _reaction_fields(counts, mine, capsule_id)
 
 
-def capsule_card(db, row, now, user, *, sealed_event=False):
+def capsule_cards(db, rows, now, user):
+    rows = list(rows)
+    ids = {row.id for row in rows}
+    opened_ids = {row.id for row in rows if row.opened_at is not None}
+    media = _batch_counts(db, Media, ids)
+    comments = _batch_counts(db, Comment, opened_ids)
+    counts, mine = _batch_reactions(db, opened_ids, user)
+    return {
+        row.id: _capsule_card(
+            row, now, user, media.get(row.id, 0), comments.get(row.id, 0),
+            _reaction_fields(counts, mine, row.id),
+        ) for row in rows
+    }
+
+
+def capsule_card(db, row, now, user):
+    return capsule_cards(db, [row], now, user)[row.id]
+
+
+def _capsule_card(row, now, user, media_count, comment_count, reactions):
     # Даже когда срок наступил, письмо остаётся закрытым, пока кто-нибудь не снимет печать.
-    opened = row.opened_at is not None and not sealed_event
+    opened = row.opened_at is not None
     status = "opened" if opened else ("ready" if row.open_at <= now else "sealed")
     is_owner = user is not None and row.owner_id == user.id
     roles = member_roles(row, user)
     role = next((role for role in ("recipient", "contributor") if role in roles), "viewer")
     privileged = is_owner or (user is not None and user.role == "admin")
     hide_date = row.hide_open_date and not privileged and status == "sealed"
-    media_count = db.scalar(select(func.count()).select_from(Media).where(Media.capsule_id == row.id))
-    comment_count = 0
-    reactions = {"reaction_counts": dict.fromkeys(get_args(Emoji), 0), "my_reaction": None}
-    if opened:
-        comment_count = db.scalar(select(func.count()).select_from(Comment).where(Comment.capsule_id == row.id))
-        reactions = reaction_data(db, row.id, user)
     return dict(
         id=row.id, title=row.title, created_at=row.created_at, open_at=None if hide_date else row.open_at,
         opened_at=row.opened_at if opened else None, status=status, recipient_count=len(row.recipients),
@@ -176,7 +223,7 @@ def create_capsule(db: Session, payload: CapsuleCreate, user: User):
 
 def list_capsules(db: Session, user: User, status=None, search=None, limit=20, offset=0, scope="mine"):
     now = utcnow()
-    query = select(Capsule).options(selectinload(Capsule.recipients))
+    query = select(Capsule).options(*CARD_LOADERS)
     if scope == "inbox":
         query = query.where(member_filter(user.id))
     elif scope == "all":
@@ -196,7 +243,7 @@ def list_capsules(db: Session, user: User, status=None, search=None, limit=20, o
         hidden = and_(Capsule.hide_open_date, Capsule.owner_id != user.id, Capsule.open_at > now)
         order_date = case((hidden, None), else_=Capsule.open_at)
     rows = db.scalars(query.order_by(order_date.asc().nulls_last(), Capsule.id).limit(limit).offset(offset))
-    return [capsule_card(db, row, now, user) for row in rows]
+    return list(capsule_cards(db, rows, now, user).values())
 
 
 MAX_NOTES = 20
@@ -222,8 +269,10 @@ def get_capsule(db, capsule_id, user):
     return capsule_detail(db, get_visible(db, capsule_id, user), utcnow(), user)
 
 
-def add_note(db: Session, capsule_id: int, payload: SignedNote):
-    row = get_record(db, capsule_id, lock=True)
+def add_note(db: Session, capsule_id: int, payload: SignedNote, user: User):
+    row = get_visible(db, capsule_id, user, lock=True)
+    if user.role != "admin" and row.owner_id != user.id and "contributor" not in member_roles(row, user):
+        raise PermissionDeniedError("Only the owner, a contributor or an admin can add notes.")
     require_sealed(row)
     count = note_count(db, row.id)
     if count >= MAX_NOTES:
@@ -286,7 +335,7 @@ def record_reflection(db, capsule_id, text, user):
 def anniversaries(db, day, limit, offset, user):
     # Годовщину считаем по дню открытия в UTC, независимо от часового пояса базы.
     opened_utc = func.timezone("UTC", Capsule.opened_at)
-    query = select(Capsule).options(selectinload(Capsule.recipients)).where(
+    query = select(Capsule).options(*CARD_LOADERS).where(
         extract("month", opened_utc) == day.month,
         extract("day", opened_utc) == day.day,
         extract("year", opened_utc) < day.year,
@@ -294,4 +343,4 @@ def anniversaries(db, day, limit, offset, user):
     if user.role != "admin":
         query = query.where(Capsule.owner_id == user.id)
     rows = db.scalars(query.order_by(Capsule.opened_at.desc(), Capsule.id).limit(limit).offset(offset))
-    return [capsule_card(db, row, utcnow(), user) for row in rows]
+    return list(capsule_cards(db, rows, utcnow(), user).values())

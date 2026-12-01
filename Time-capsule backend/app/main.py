@@ -4,14 +4,15 @@ from typing import Literal
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.exceptions import AppError
 from app.frontend import install_frontend
 from app.routers import auth, capsules, media, recipients, social, songs
-from app.services.rate_limit import AuthRateLimiter
+from app.services.rate_limit import AuthRateLimiter, client_ip
+from app.upload_limits import UploadBodyLimit
 
 app = FastAPI(
     title="Time Capsule API",
@@ -36,7 +37,7 @@ async def apply_request_policies(request: Request, call_next):
     path = request.url.path
     if request.method == "POST" and path.rstrip("/") in ("/auth/login", "/auth/register"):
         try:
-            ip = request.client.host if request.client else "unknown"
+            ip = client_ip(request)
             request.app.state.auth_rate_limiter.check(path.rstrip("/"), ip)
         except AppError as exc:
             return await handle_app_error(request, exc)
@@ -44,6 +45,9 @@ async def apply_request_policies(request: Request, call_next):
     if path == "/capsules" or path.startswith(("/capsules/", "/public/capsules/", "/media/", "/users/")) or path == "/feed":
         response.headers["Cache-Control"] = "no-store"
     return response
+
+
+app.add_middleware(UploadBodyLimit)
 
 
 # Keep the separate local frontend available for Live Server development.
@@ -95,9 +99,9 @@ async def handle_http_error(request: Request, exc: StarletteHTTPException):
     )
 
 
-@app.get("/", tags=["Meta"], summary="API status")
+@app.get("/", tags=["Meta"], response_class=RedirectResponse, status_code=307)
 def root():
-    return {"name": "Time Capsule API", "docs": "/docs"}
+    return RedirectResponse("/app/")
 
 
 class HealthResponse(BaseModel):
