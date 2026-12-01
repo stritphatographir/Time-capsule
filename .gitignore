@@ -12,3 +12,7 @@ __pycache__/
 .media-dev/
 .uvicorn-dev.log
 shots/
+
+# Presentation renders (regenerate with Playwright)
+presentation/shots/
+.frontend-slides/

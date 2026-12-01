@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Time Capsule: Project Defense</title>
+<!-- Fonts: Big Shoulders Display (postal signage), Public Sans (civic UI text),
+     Literata (human writing), JetBrains Mono (code only). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800;900&family=Literata:ital,opsz,wght@0,7..72,400;1,7..72,400&family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* ===========================================
+   THEME TOKENS
+   Change these to re-colour the whole deck.
+   Derived from the app's "Airmail" direction: navy postal ink,
+   airmail red and blue, stamp gold, onionskin paper.
+   =========================================== */
+:root {
+  --stage-bg: #070d1c;
+  --slide-bg: #0E1730;
+  --night: #0E1730;        /* night sorting office */
+  --night-2: #16223F;
+  --night-3: #1E2C50;
+  --paper: #EEF2F7;        /* onionskin airmail paper */
+  --sheet: #FBFCFE;
+  --ink: #1D2742;          /* navy postal ink */
+  --ink-soft: #55607A;
+  --soft: #A3ADC4;
+  --rule: #CBD3E1;
+  --red: #CF3340;
+  --blue: #2B57A6;
+  --red-lift: #F05A63;
+  --blue-lift: #7FA6F0;
+  --gold: #E2A631;
+  --gold-lift: #F2BE55;
+  --stripe: repeating-linear-gradient(-45deg, var(--red) 0 22px, var(--paper) 22px 32px, var(--blue) 32px 54px, var(--paper) 54px 64px);
+  --font-display: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
+  --font-body: 'Public Sans', sans-serif;
+  --font-letter: 'Literata', Georgia, serif;
+  --font-code: 'JetBrains Mono', monospace;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  --lift: 0 1px 0 rgba(29,39,66,.08), 0 18px 40px -18px rgba(29,39,66,.35);
+}
+
+/* ===========================================
+   BASE RESET
+   =========================================== */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   Include this ENTIRE file in every presentation.
+   Slides are authored at 1920×1080 and scaled as a whole.
+   =========================================== */
+
+/* 1. Lock the browser viewport */
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 2. Full-window deck viewport */
+.deck-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: var(--stage-bg, #000);
+}
+
+/* 3. Fixed 16:9 design canvas.
+   JavaScript sets transform: translate(...) scale(...). */
+.deck-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    transform-origin: 0 0;
+    background: var(--slide-bg, #fff);
+}
+
+/* 4. Slides stack inside the fixed stage.
+   Content must be laid out at 1920×1080, not reflowed per device. */
+.slide {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    display: block;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--slide-bg, #fff);
+}
+
+.slide.active,
+.slide.visible {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+}
+
+/* 5. Keep media inside authored slide bounds */
+img,
+video,
+canvas,
+svg {
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* 6. Presentation chrome stays outside the slide design system */
+.deck-controls {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 1000;
+}
+
+/* 7. Print one fixed-size slide per page */
+@media print {
+    html,
+    body {
+        width: 1920px;
+        height: auto;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-viewport {
+        position: static;
+        overflow: visible;
+        background: #fff;
+    }
+
+    .deck-stage {
+        position: static;
+        width: auto;
+        height: auto;
+        transform: none !important;
+        background: none;
+    }
+
+    .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+    }
+
+    .slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+
+    .deck-controls {
+        display: none !important;
+    }
+}
+
+/* 8. Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.2s !important;
+    }
+}
+
+
+/* ===========================================
+   SURFACES
+   .dark = night sorting office, .paper = onionskin sheet
+   =========================================== */
+.slide { font-family: var(--font-body); }
+.slide.dark { color: var(--paper);
+  background: radial-gradient(1100px 700px at 80% 35%, rgba(127,166,240,.12), transparent 60%),
+              radial-gradient(900px 600px at 5% 105%, rgba(240,90,99,.08), transparent 60%), var(--night); }
+.slide.paper { color: var(--ink);
+  background: radial-gradient(1200px 800px at 85% 10%, #fff 0, transparent 60%),
+              repeating-linear-gradient(0deg, rgba(29,39,66,.025) 0 1px, transparent 1px 6px), var(--paper); }
+.edge { position: absolute; left: 0; right: 0; top: 0; height: 12px; background: var(--stripe); z-index: 3; }
+.edge.b { top: auto; bottom: 0; }
+
+/* Deck chrome inside each slide (injected by JS) */
+.chrome { position: absolute; left: 150px; right: 150px; bottom: 44px; display: flex; justify-content: space-between; align-items: center;
+  font: 600 20px/1 var(--font-body); color: var(--soft); z-index: 2; }
+.paper .chrome { color: var(--ink-soft); }
+.chrome .mini { display: flex; align-items: center; gap: 12px; }
+.chrome .mini i { width: 22px; height: 26px; background: var(--red); outline: 3px dotted currentColor; outline-offset: -1px; }
+.chrome .pg { font: 800 26px/1 var(--font-display); }
+
+/* ===========================================
+   TYPOGRAPHY
+   =========================================== */
+.kicker { font: 600 26px/1.2 var(--font-body); color: var(--soft); }
+.paper .kicker { color: var(--ink-soft); }
+.kicker b { color: var(--red-lift); font-weight: 700; }
+.paper .kicker b { color: var(--red); }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 800; letter-spacing: -.005em; }
+h2.title { font-size: 112px; line-height: .92; }
+.lede { font: 400 34px/1.42 var(--font-body); }
+.letter { font-family: var(--font-letter); font-style: italic; font-weight: 400; }
+code, .code { font-family: var(--font-code); font-size: .82em; }
+.hl-red { color: var(--red-lift); } .paper .hl-red { color: var(--red); }
+.hl-blue { color: var(--blue-lift); } .paper .hl-blue { color: var(--blue); }
+.hl-gold { color: var(--gold-lift); }
+
+/* ===========================================
+   REVEAL ANIMATIONS
+   Elements with .r fade up when their slide becomes visible.
+   Stagger with style="--d:.3s".
+   =========================================== */
+.r { opacity: 0; }
+.slide.visible .r { animation: up .85s var(--ease) var(--d, .05s) both; }
+.slide.visible .r-scale { animation-name: pop; }
+.slide.visible .r-left { animation-name: fromLeft; }
+@keyframes up { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+@keyframes pop { from { opacity: 0; transform: scale(.86); } to { opacity: 1; transform: none; } }
+@keyframes fromLeft { from { opacity: 0; transform: translateX(-46px); } to { opacity: 1; transform: none; } }
+/* SVG stroke drawing: JS sets --len from getTotalLength() */
+.draw { stroke-dasharray: var(--len, 1000px); stroke-dashoffset: var(--len, 1000px); }
+.slide.visible .draw { animation: draw var(--dur, 1.2s) var(--ease) var(--d, .2s) forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+
+/* ===========================================
+   SHARED POSTAL COMPONENTS
+   =========================================== */
+/* Perforated stamp: holes are a repeating radial gradient; .face covers the centre */
+.stamp { position: absolute; padding: 12px; background: radial-gradient(circle at 10px 10px, transparent 6.5px, #fff 7px) 0 0 / 20px 20px;
+  filter: drop-shadow(0 4px 6px rgba(7,13,28,.3)); }
+.stamp .face { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: space-between; align-items: center; text-align: center; padding: 16px 10px 14px; }
+.face b { font: 900 46px/1 var(--font-display); }
+.face small { font: 700 21px/1 var(--font-display); }
+.postmark { color: currentColor; overflow: visible; }
+
+/* ===========================================
+   SLIDE 1: TITLE (showpiece: stamp + postmark strike)
+   =========================================== */
+.s-title .route-bg { position: absolute; inset: 0; }
+.route-bg path { stroke: rgba(163,173,196,.3); stroke-width: 3; fill: none; stroke-dasharray: 4 16; stroke-linecap: round; animation: flow 1.6s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -40; } }
+.s-title .kicker { position: absolute; left: 150px; top: 150px; }
+.s-title h1 { position: absolute; left: 140px; top: 205px; font-size: 280px; line-height: .8; font-weight: 900; }
+.s-title h1 span { display: block; }
+.s-title .tag { position: absolute; left: 150px; top: 700px; font-size: 52px; line-height: 1.2; }
+.s-title .tag::after { content: ''; display: block; height: 5px; width: 0; margin-top: 18px; background: var(--red-lift); }
+.s-title.visible .tag::after { animation: barGrow 1s var(--ease) 1.3s forwards; }
+@keyframes barGrow { to { width: 430px; } }
+.live { display: flex; align-items: center; gap: 16px; font: 600 30px/1 var(--font-body); color: var(--blue-lift); }
+.live i { width: 14px; height: 14px; border-radius: 50%; background: var(--gold-lift); animation: pulse 2s ease-out infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(242,190,85,.6); } 100% { box-shadow: 0 0 0 18px rgba(242,190,85,0); } }
+.s-title .live { position: absolute; left: 150px; top: 860px; }
+
+.env { position: absolute; background: var(--sheet); border: 20px solid transparent; border-image: var(--stripe) 20; box-shadow: 0 2px 0 rgba(0,0,0,.2), 0 40px 80px -30px rgba(0,0,0,.7); }
+.s-title .env { left: 1080px; top: 250px; width: 720px; height: 540px; transform: rotate(-3deg); opacity: 0; }
+.s-title.visible .env { animation: envIn 1s var(--ease) .2s forwards, thud .28s ease 1.8s; }
+@keyframes envIn { from { opacity: 0; transform: translate(140px, 30px) rotate(5deg); } to { opacity: 1; transform: rotate(-3deg); } }
+@keyframes thud { 50% { transform: rotate(-3deg) translateY(6px) scale(.994); } }
+.via { position: absolute; left: 36px; top: 34px; padding: 10px 18px 8px; border: 3px solid var(--blue); color: var(--blue); font: 800 30px/1 var(--font-display); }
+.addr { position: absolute; left: 60px; top: 300px; width: 420px; color: var(--ink); font: italic 400 34px/58px var(--font-letter);
+  background: repeating-linear-gradient(transparent 0 57px, var(--rule) 57px 58px); }
+.s-title .stamp { right: 36px; top: 28px; width: 200px; height: 240px; transform: rotate(4deg); opacity: 0; }
+.s-title.visible .stamp { animation: stampIn .55s cubic-bezier(.3,1.6,.5,1) 1s forwards; }
+@keyframes stampIn { from { opacity: 0; transform: rotate(14deg) scale(1.7); } to { opacity: 1; transform: rotate(4deg) scale(1); } }
+.s-title .stamp .face { background: var(--red); color: var(--paper); }
+.s-title .mark { position: absolute; left: 250px; top: 40px; width: 420px; height: 250px; color: var(--ink); }
+.mark .ring { opacity: 0; transform-origin: 125px 125px; }
+.slide.visible .mark .ring { animation: strike .5s cubic-bezier(.2,.9,.3,1.2) 1.65s forwards; }
+@keyframes strike { 0% { opacity: 0; transform: scale(1.4) rotate(-16deg); } 60% { opacity: .95; transform: scale(.95) rotate(-8deg); } 100% { opacity: .9; transform: scale(1) rotate(-9deg); } }
+.mark .wave { stroke-dasharray: 240; stroke-dashoffset: 240; }
+.slide.visible .mark .wave { animation: wave .6s ease-out forwards; }
+.slide.visible .mark .wave:nth-of-type(1) { animation-delay: 2s; }
+.slide.visible .mark .wave:nth-of-type(2) { animation-delay: 2.08s; }
+.slide.visible .mark .wave:nth-of-type(3) { animation-delay: 2.16s; }
+.slide.visible .mark .wave:nth-of-type(4) { animation-delay: 2.24s; }
+@keyframes wave { to { stroke-dashoffset: 0; } }
+
+/* ===========================================
+   SLIDE 2: HOOK
+   =========================================== */
+.s-hook .kicker { position: absolute; left: 150px; top: 170px; }
+.s-hook h2 { position: absolute; left: 146px; top: 225px; font-size: 168px; line-height: .86; width: 800px; }
+.s-hook .lede { position: absolute; left: 150px; top: 590px; width: 780px; font-size: 38px; color: var(--ink); }
+.s-hook .stamps { position: absolute; left: 1010px; top: 150px; width: 780px; height: 400px; }
+.s-hook .stamp { width: 176px; height: 220px; top: 70px; }
+.s-hook .stamp .face { color: var(--paper); }
+.s-hook .stamp svg { width: 78px; height: 78px; }
+.s-hook .st1 { left: 0; transform: rotate(-6deg); } .s-hook .st1 .face { background: var(--blue); }
+.s-hook .st2 { left: 196px; top: 40px; transform: rotate(3deg); } .s-hook .st2 .face { background: var(--red); }
+.s-hook .st3 { left: 392px; top: 84px; transform: rotate(-2deg); } .s-hook .st3 .face { background: var(--ink); }
+.s-hook .st4 { left: 588px; top: 50px; transform: rotate(5deg); } .s-hook .st4 .face { background: var(--gold); color: var(--ink); }
+.slide.visible .stamps .stamp { animation: drop .6s cubic-bezier(.3,1.5,.5,1) var(--d) both; }
+@keyframes drop { from { opacity: 0; translate: 0 -80px; scale: 1.25; } to { opacity: 1; translate: 0 0; scale: 1; } }
+.qr-card { position: absolute; background: var(--sheet); box-shadow: var(--lift); display: flex; gap: 40px; align-items: center; padding: 34px 40px; border-left: 12px solid transparent; border-image: var(--stripe) 12; }
+.qr { width: 200px; height: 200px; color: var(--ink); flex: none; }
+.qr svg { width: 100%; height: 100%; display: block; }
+.qr-card h3 { font-size: 64px; line-height: 1; color: var(--ink); }
+.qr-card p { font: 600 27px/1.35 var(--font-body); color: var(--blue); margin-top: 12px; }
+.qr-card p:first-of-type { white-space: nowrap; font-size: 25px; }
+.qr-card p + p { color: var(--ink-soft); font-weight: 400; font-size: 25px; }
+.s-hook .qr-card { left: 1010px; top: 560px; width: 780px; height: 330px; }
+
+/* ===========================================
+   SLIDES 3-9: JOURNEY STAGES (built by JS from STAGES)
+   =========================================== */
+.journey-route { position: absolute; left: 150px; top: 64px; width: 1620px; height: 110px; overflow: visible; }
+.journey-route text { font: 700 24px var(--font-display); fill: var(--soft); }
+.journey-route .on text, .journey-route text.on { fill: var(--paper); }
+.stage-pm { position: absolute; left: 150px; top: 230px; width: 230px; height: 230px; color: var(--paper); }
+.stage-pm .ring { transform-origin: 115px 115px; }
+.slide.visible .stage-pm .ring { animation: strikeS .55s cubic-bezier(.2,.9,.3,1.2) .35s both; }
+@keyframes strikeS { 0% { opacity: 0; transform: scale(1.45) rotate(-20deg); } 60% { opacity: 1; transform: scale(.95) rotate(-7deg); } 100% { opacity: .95; transform: rotate(-8deg); } }
+.stage-head { position: absolute; left: 430px; top: 240px; width: 640px; }
+.stage-head h2 { font-size: 100px; line-height: .92; margin-top: 14px; }
+.rows { position: absolute; left: 150px; top: 520px; width: 900px; display: grid; gap: 30px; }
+.row { display: grid; grid-template-columns: 170px 1fr; align-items: baseline; }
+.row .lbl { font: 800 34px/1 var(--font-display); }
+.row:nth-child(1) .lbl { color: var(--red-lift); }
+.row:nth-child(2) .lbl { color: var(--blue-lift); }
+.row:nth-child(3) .lbl { color: var(--gold-lift); }
+.row .txt { font: 400 30px/1.36 var(--font-body); }
+.counters { position: absolute; left: 150px; top: 908px; display: flex; gap: 54px; }
+.counters div { display: flex; flex-direction: column; gap: 6px; }
+.counters .count { font: 800 62px/1 var(--font-display); }
+.counters span:last-child { font: 500 21px/1 var(--font-body); color: var(--soft); }
+.stack { position: absolute; left: 1150px; top: 230px; width: 620px; height: 780px; display: flex; flex-direction: column-reverse; gap: 14px; }
+.layer { position: relative; height: 98px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 26px 0 34px; }
+.layer .ln { font: 800 34px/1 var(--font-display); }
+.layer .ls { font: 400 20px/1.2 var(--font-body); margin-top: 6px; }
+.layer .ld { font: 800 26px/1 var(--font-display); }
+.layer.done { background: var(--night-2); color: rgba(238,242,247,.78); box-shadow: inset 4px 0 0 var(--blue-lift); }
+.layer.done .ls, .layer.done .ld { color: var(--soft); }
+.layer.now { background: var(--sheet); color: var(--ink); box-shadow: 0 20px 40px -20px rgba(0,0,0,.8); }
+.layer.now::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 16px; background: var(--stripe); }
+.layer.now .ls { color: var(--ink-soft); } .layer.now .ld { color: var(--red); }
+.slide.visible .layer.now { animation: layerIn .7s cubic-bezier(.3,1.35,.5,1) .55s both; }
+@keyframes layerIn { from { opacity: 0; transform: translateY(-70px) scale(1.06) rotate(-1.5deg); } to { opacity: 1; transform: none; } }
+.layer.ghost { border: 2px dashed rgba(163,173,196,.22); }
+
+/* ===========================================
+   SLIDE 10: GROWTH COUNTERS + MINI BAR CHARTS
+   =========================================== */
+.s-growth .kicker { position: absolute; left: 150px; top: 120px; }
+.s-growth h2 { position: absolute; left: 146px; top: 160px; }
+.tiles { position: absolute; left: 150px; top: 360px; width: 1620px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; }
+.tile { background: var(--sheet); box-shadow: var(--lift); padding: 34px 34px 28px; height: 470px; display: flex; flex-direction: column; }
+.tile .count { font: 900 124px/1 var(--font-display); color: var(--ink); }
+.tile .what { font: 600 28px/1.2 var(--font-body); margin-top: 6px; }
+.tile .sub { font: 400 21px/1.3 var(--font-body); color: var(--ink-soft); margin-top: 6px; }
+.bars { margin-top: auto; height: 150px; display: flex; align-items: flex-end; gap: 6px; border-bottom: 2px solid var(--rule); }
+.bars i { flex: 1; background: var(--ink); border-radius: 4px 4px 0 0; height: 0; min-height: 2px; transition: height .9s var(--ease); }
+.bars i:last-child { background: var(--red); }
+.slide.visible .bars i { height: var(--h); }
+.axis { display: flex; justify-content: space-between; font: 500 19px/1 var(--font-body); color: var(--ink-soft); margin-top: 10px; }
+.s-growth .foot { position: absolute; left: 150px; top: 880px; width: 1620px; font: 400 22px/1.4 var(--font-body); color: var(--ink-soft); }
+
+/* ===========================================
+   SLIDE 11: ARCHITECTURE (inline SVG, animated request flow)
+   =========================================== */
+.diagram { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+.s-arch .head, .s-er .head, .s-seal .head, .s-sec .head, .s-deploy .head, .s-proc .head, .s-road .head, .s-feat .head { position: absolute; left: 150px; top: 84px; width: 1620px; }
+.head h2 { margin-top: 10px; }
+.box rect { fill: var(--night-2); stroke: rgba(163,173,196,.4); stroke-width: 2; }
+.box .t { font: 800 34px var(--font-display); fill: var(--paper); }
+.box .s { font: 400 20px var(--font-body); fill: var(--soft); }
+.box.hot rect { fill: var(--sheet); stroke: none; } .box.hot .t { fill: var(--ink); } .box.hot .s { fill: var(--ink-soft); }
+.frame { fill: none; stroke: rgba(163,173,196,.35); stroke-width: 2; stroke-dasharray: 8 8; }
+.frame-label { font: 700 24px var(--font-display); fill: var(--soft); }
+.wire { fill: none; stroke: rgba(163,173,196,.35); stroke-width: 3; }
+.wire.dot { stroke-dasharray: 3 9; stroke-linecap: round; }
+.packet { fill: none; stroke-width: 9; stroke-linecap: round; stroke-dasharray: 46px var(--len, 3000px); stroke-dashoffset: 46px; opacity: 0; }
+.packet.req { stroke: var(--red-lift); filter: drop-shadow(0 0 8px rgba(240,90,99,.8)); }
+.packet.res { stroke: var(--blue-lift); filter: drop-shadow(0 0 8px rgba(127,166,240,.8)); }
+.slide.visible .packet.req { animation: travel 3.6s cubic-bezier(.45,0,.55,1) 1s infinite; }
+.slide.visible .packet.res { animation: travelBack 2.4s cubic-bezier(.45,0,.55,1) 3.2s infinite; }
+@keyframes travel { 0% { opacity: 1; stroke-dashoffset: 46px; } 70% { opacity: 1; stroke-dashoffset: calc(-1 * var(--len, 3000px)); } 71%, 100% { opacity: 0; stroke-dashoffset: calc(-1 * var(--len, 3000px)); } }
+@keyframes travelBack { 0% { opacity: 1; stroke-dashoffset: 46px; } 60% { opacity: 1; stroke-dashoffset: calc(-1 * var(--len, 3000px)); } 61%, 100% { opacity: 0; stroke-dashoffset: calc(-1 * var(--len, 3000px)); } }
+.legend-arch { position: absolute; right: 150px; top: 120px; display: flex; gap: 34px; font: 600 22px/1 var(--font-body); color: var(--soft); }
+.legend-arch span { display: flex; align-items: center; gap: 10px; }
+.legend-arch i { width: 34px; height: 8px; border-radius: 4px; }
+
+/* ===========================================
+   SLIDE 12: DATA MODEL (ER)
+   =========================================== */
+.ent { position: absolute; width: 330px; background: var(--sheet); box-shadow: var(--lift); padding: 18px 22px 16px; border-top: 6px solid var(--blue); }
+.ent h3 { font: 800 34px/1 var(--font-display); color: var(--ink); }
+.ent p { font: 400 19px/1.35 var(--font-body); color: var(--ink-soft); margin-top: 6px; }
+.ent p code { color: var(--ink); font-size: 17px; }
+.ent.hub { border-top-color: var(--red); width: 380px; }
+.ent.hub h3 { font-size: 46px; }
+.ent .seal-tag { display: inline-block; margin-top: 12px; padding: 8px 12px; border: 3px solid var(--red); color: var(--red); font: 500 17px/1.35 var(--font-code); transform: rotate(-2deg); }
+.ent .seal-tag b { font: 800 24px/1 var(--font-display); display: block; margin-bottom: 4px; }
+.er-wrap { position: absolute; inset: 0; transform: translateX(80px); }
+.er-lines path { fill: none; stroke: var(--ink-soft); stroke-width: 2.5; opacity: .7; }
+.er-lines circle { fill: var(--ink-soft); }
+.s-er .key-unused { position: absolute; left: 1490px; top: 300px; width: 280px; font: 400 21px/1.45 var(--font-body); color: var(--ink-soft); }
+.s-er .key b { display: block; font: 800 30px/1.1 var(--font-display); color: var(--ink); margin-bottom: 8px; }
+
+/* ===========================================
+   SLIDE 13: THE SEAL GUARANTEE
+   =========================================== */
+.rings { position: absolute; left: 110px; top: 260px; width: 720px; height: 720px; }
+.rings .lab { font: 800 30px var(--font-display); letter-spacing: 2px; }
+.layers3 { position: absolute; left: 900px; top: 300px; width: 870px; display: grid; gap: 34px; }
+.l3 { display: grid; grid-template-columns: 74px 1fr; gap: 24px; align-items: start; }
+.l3 .n { width: 74px; height: 74px; border-radius: 50%; border: 3px solid currentColor; display: grid; place-items: center; font: 800 36px/1 var(--font-display); }
+.l3 h3 { font-size: 44px; line-height: 1; }
+.l3 p { font: 400 26px/1.4 var(--font-body); color: #D5DBE8; margin-top: 8px; }
+.proof { position: absolute; left: 900px; top: 850px; width: 870px; font: 500 22px/1.5 var(--font-body); color: var(--soft); display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: baseline; }
+.proof code { color: var(--paper); background: var(--night-3); padding: 2px 8px; border-radius: 4px; white-space: nowrap; }
+
+/* ===========================================
+   SLIDE 14: SECURITY (a sheet of stamps)
+   =========================================== */
+.sheet6 { position: absolute; left: 150px; top: 330px; width: 1620px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px 40px; }
+.sec { position: relative; height: 250px; padding: 12px; background: radial-gradient(circle at 10px 10px, transparent 6.5px, #fff 7px) 0 0 / 20px 20px; filter: drop-shadow(0 6px 10px rgba(29,39,66,.14)); }
+.sec .face { height: 100%; background: var(--sheet); border: 2px solid var(--rule); padding: 24px 30px; display: flex; flex-direction: column; }
+.sec h3 { font-size: 58px; line-height: 1; color: var(--ink); display: flex; justify-content: space-between; align-items: baseline; }
+.sec h3 small { font: 800 26px/1 var(--font-display); color: var(--red); }
+.sec p { font: 400 24px/1.38 var(--font-body); color: var(--ink-soft); margin-top: auto; }
+.s-sec .strip { position: absolute; left: 150px; top: 920px; width: 1620px; font: 500 24px/1.4 var(--font-body); color: var(--ink); display: flex; gap: 18px; align-items: center; }
+.s-sec .strip i { flex: none; width: 54px; height: 12px; background: var(--stripe); }
+
+/* ===========================================
+   SLIDES 15-18: FEATURE SHOWCASE (screenshot slots)
+   A slot shows img/<name>.png when present; otherwise a
+   CSS-drawn page placeholder. JS toggles .missing.
+   =========================================== */
+.shot { position: absolute; background: var(--sheet); box-shadow: 0 2px 0 rgba(29,39,66,.1), 0 30px 60px -30px rgba(29,39,66,.55); overflow: hidden; }
+.shot.desk { aspect-ratio: 16 / 10; border-radius: 10px; border: 1px solid var(--rule); }
+.shot.desk::before { content: ''; display: block; height: 30px; background: #E3E8F0; border-bottom: 1px solid var(--rule);
+  background-image: radial-gradient(circle at 20px 15px, var(--red) 5px, transparent 5.5px), radial-gradient(circle at 38px 15px, var(--gold) 5px, transparent 5.5px), radial-gradient(circle at 56px 15px, var(--blue) 5px, transparent 5.5px); }
+.shot.phone { aspect-ratio: 9 / 19.5; border-radius: 44px; border: 12px solid var(--ink); }
+.shot img { display: block; width: 100%; height: calc(100% - 30px); object-fit: cover; object-position: top center; max-width: none; max-height: none; }
+.shot.phone img { height: 100%; }
+.shot .ph { display: none; position: absolute; left: 0; right: 0; bottom: 0; top: 30px; padding: 7% 8%; flex-direction: column; gap: 5%;
+  background: repeating-linear-gradient(-45deg, transparent 0 18px, rgba(29,39,66,.025) 18px 36px), var(--paper); }
+.shot.phone .ph { top: 0; padding: 22% 9% 10%; }
+.shot.missing img { display: none; }
+.shot.missing .ph { display: flex; }
+.ph .pt { font: 800 52px/1 var(--font-display); color: var(--ink); }
+.shot.phone .ph .pt { font-size: 40px; }
+.ph .pl { height: 14px; width: 60%; background: var(--rule); border-radius: 7px; }
+.ph .pl.short { width: 36%; }
+.ph .pcards { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 5%; }
+.shot.phone .ph .pcards { grid-template-columns: 1fr; }
+.ph .pcards span { background: var(--sheet); border: 2px solid var(--rule); position: relative; }
+.ph .pcards span::after { content: ''; position: absolute; right: 10%; top: 12%; width: 22%; aspect-ratio: 4/5; background: var(--red); opacity: .85; }
+.ph .pcards span:nth-child(2)::after { background: var(--blue); }
+.ph .pcards span:nth-child(3)::after { background: var(--gold); }
+.cap { position: absolute; font: 500 22px/1.35 var(--font-body); color: var(--ink-soft); }
+.cap b { font: 800 28px/1 var(--font-display); color: var(--ink); display: block; margin-bottom: 4px; }
+.feat-text { position: absolute; left: 150px; top: 250px; width: 560px; }
+.feat-text .lede { font-size: 32px; margin-top: 26px; color: var(--ink); }
+.delights { list-style: none; margin-top: 40px; display: grid; gap: 24px; }
+.delights li { font: 400 26px/1.38 var(--font-body); color: var(--ink); padding-left: 46px; position: relative; }
+.delights li::before { content: ''; position: absolute; left: 0; top: 4px; width: 26px; height: 30px; background: var(--red); outline: 3px dotted var(--paper); outline-offset: -2px; transform: rotate(-4deg); }
+.delights li:nth-child(2)::before { background: var(--blue); }
+.delights li:nth-child(3)::before { background: var(--gold); }
+.chev { position: absolute; width: 60px; height: 26px; background: var(--stripe); clip-path: polygon(0 0, 70% 0, 100% 50%, 70% 100%, 0 100%, 30% 50%); }
+.pm-deco { position: absolute; width: 200px; height: 200px; color: var(--red); opacity: .85; pointer-events: none; }
+
+/* ===========================================
+   SLIDE 19: DEPLOY PATH
+   =========================================== */
+.hops { position: absolute; left: 150px; top: 300px; width: 1620px; height: 300px; }
+.hop { position: absolute; top: 0; width: 220px; text-align: center; }
+.hop .disc { width: 170px; height: 170px; margin: 0 auto; border-radius: 50%; border: 4px solid var(--paper); display: grid; place-items: center; position: relative; background: var(--night); }
+.hop .disc::after { content: ''; position: absolute; inset: 9px; border-radius: 50%; border: 2px solid rgba(238,242,247,.5); }
+.hop .disc b { font: 800 36px/1 var(--font-display); }
+.hop.live-hop .disc { border-color: var(--gold-lift); color: var(--gold-lift); }
+.hop p { font: 400 22px/1.35 var(--font-body); color: #D5DBE8; margin-top: 20px; }
+.slide.visible .hop { animation: pop .6s cubic-bezier(.3,1.4,.5,1) var(--d) both; }
+.term { position: absolute; left: 150px; top: 650px; width: 900px; background: #070D1C; border: 1px solid rgba(163,173,196,.25); border-radius: 12px; padding: 30px 36px; font: 500 25px/1.7 var(--font-code); color: #D5DBE8; box-shadow: 0 30px 60px -30px #000; }
+.term .p { color: var(--gold-lift); } .term .c { color: var(--soft); } .term .ok { color: #8FD6A8; }
+.facts { position: absolute; left: 1130px; top: 660px; width: 640px; display: grid; gap: 26px; }
+.facts p { font: 400 26px/1.38 var(--font-body); padding-left: 36px; position: relative; }
+.facts p::before { content: ''; position: absolute; left: 0; top: 10px; width: 16px; height: 16px; border-radius: 50%; border: 3px solid var(--blue-lift); }
+.facts b { font-weight: 700; }
+
+/* ===========================================
+   SLIDE 20: PROCESS
+   =========================================== */
+.steps { position: absolute; left: 150px; top: 330px; width: 1620px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 36px; }
+.step { background: var(--sheet); box-shadow: var(--lift); padding: 34px 30px; height: 420px; position: relative; display: flex; flex-direction: column; }
+.step .n { font: 900 96px/1 var(--font-display); color: var(--rule); }
+.step h3 { font-size: 46px; line-height: 1; margin-top: 18px; color: var(--ink); }
+.step p { font: 400 24px/1.42 var(--font-body); color: var(--ink-soft); margin-top: 16px; }
+.step::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: var(--stripe); }
+.s-proc .quote { position: absolute; left: 150px; top: 830px; width: 1500px; font-size: 40px; line-height: 1.35; color: var(--ink); }
+
+/* ===========================================
+   SLIDE 21: ROADMAP (stamps not yet issued)
+   =========================================== */
+.future { position: absolute; left: 150px; top: 330px; width: 1620px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; }
+.fstamp { height: 520px; padding: 12px; background: radial-gradient(circle at 10px 10px, transparent 6.5px, rgba(255,255,255,.9) 7px) 0 0 / 20px 20px; position: relative; }
+.fstamp .face { height: 100%; border: 3px dashed var(--rule); background: var(--sheet); padding: 32px 28px; display: flex; flex-direction: column; }
+.fstamp svg { width: 96px; height: 96px; color: var(--ink); }
+.fstamp h3 { font-size: 50px; line-height: .98; margin-top: 26px; color: var(--ink); }
+.fstamp p { font: 400 25px/1.4 var(--font-body); color: var(--ink-soft); margin-top: 16px; }
+.fstamp .issue { margin-top: auto; font: 800 24px/1 var(--font-display); color: var(--blue); }
+.slide.visible .fstamp { animation: drop .65s cubic-bezier(.3,1.4,.5,1) var(--d) both; }
+
+/* ===========================================
+   SLIDE 22: CLOSE (envelope opens, letter rises)
+   =========================================== */
+.s-close .kicker { position: absolute; left: 150px; top: 220px; }
+.s-close h1 { position: absolute; left: 140px; top: 270px; font-size: 230px; line-height: .84; font-weight: 900; }
+.s-close .qr-card { left: 150px; top: 720px; width: 820px; height: 250px; padding: 26px 34px; gap: 32px; }
+.s-close .qr { width: 196px; height: 196px; }
+.big-env { position: absolute; left: 1100px; top: 470px; width: 680px; height: 430px; perspective: 1600px; }
+.big-env .back { position: absolute; inset: 0; background: #DCE3EE; }
+.big-env .letter-sheet { position: absolute; left: 40px; right: 40px; top: 30px; height: 380px; background: var(--sheet); padding: 40px 44px; color: var(--ink); z-index: 2; box-shadow: 0 -10px 30px -12px rgba(0,0,0,.4); }
+.letter-sheet .dear { font-size: 34px; }
+.letter-sheet strong { display: block; font: 900 112px/.9 var(--font-display); margin: 18px 0 10px; }
+.letter-sheet .sig { font-size: 30px; color: var(--ink-soft); }
+.big-env .front { position: absolute; inset: 0; z-index: 3; background: var(--sheet); clip-path: polygon(0 0, 50% 58%, 100% 0, 100% 100%, 0 100%); border: 18px solid transparent; border-image: var(--stripe) 18; }
+.big-env .flap { position: absolute; left: 0; right: 0; top: 0; height: 62%; z-index: 4; transform-origin: top center; background: #E4EAF3; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.big-env .wax { position: absolute; left: 50%; top: 56%; width: 92px; height: 92px; margin: -46px 0 0 -46px; border-radius: 50%; background: var(--red); z-index: 5; display: grid; place-items: center; color: var(--paper); font: 900 34px/1 var(--font-display); box-shadow: 0 4px 10px rgba(0,0,0,.35); }
+.s-close.visible .wax { animation: waxOff .45s ease-in 1s forwards; }
+.s-close.visible .flap { animation: flapOpen .9s cubic-bezier(.5,0,.3,1) 1.3s forwards; }
+.s-close.visible .letter-sheet { animation: rise 1s var(--ease) 2.1s forwards; }
+@keyframes waxOff { to { transform: translateY(40px) rotate(40deg) scale(.6); opacity: 0; } }
+@keyframes flapOpen { 0% { transform: rotateX(0); z-index: 4; } 49% { z-index: 4; } 50% { transform: rotateX(90deg); z-index: 1; } 100% { transform: rotateX(178deg); z-index: 1; } }
+@keyframes rise { to { transform: translateY(-330px); } }
+
+/* ===========================================
+   PRESENTER UI (outside the stage)
+   Progress bar, counter, notes overlay, edit toggle.
+   =========================================== */
+.progress { position: fixed; left: 0; top: 0; height: 5px; width: 100%; z-index: 900; background: rgba(255,255,255,.06); }
+.progress i { display: block; height: 100%; width: 0; background: var(--stripe); background-size: 90px 90px; transition: width .5s var(--ease); }
+.deck-controls { display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 999px; background: rgba(7,13,28,.72); color: var(--paper); font: 600 14px/1 var(--font-body); opacity: .0; transition: opacity .3s; left: auto; right: 18px; transform: none; bottom: 14px; }
+body:hover .deck-controls, .deck-controls:focus-within { opacity: 1; }
+.deck-controls button { all: unset; cursor: pointer; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; font-size: 16px; }
+.deck-controls button:hover, .deck-controls button:focus-visible { background: rgba(255,255,255,.14); }
+.deck-controls output { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
+.notes-panel { position: fixed; left: 50%; bottom: 64px; transform: translate(-50%, 20px); width: min(880px, calc(100vw - 32px)); max-height: 42vh; overflow: auto; z-index: 950;
+  background: rgba(251,252,254,.97); color: var(--ink); border-left: 8px solid var(--red); border-radius: 8px; padding: 18px 22px; font: 400 17px/1.55 var(--font-body);
+  box-shadow: 0 20px 50px -20px rgba(0,0,0,.6); opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; }
+.notes-panel.open { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+.notes-panel h4 { font: 800 20px/1 var(--font-display); margin-bottom: 8px; color: var(--red); }
+.edit-hotzone { position: fixed; top: 0; left: 0; width: 80px; height: 80px; z-index: 10000; cursor: pointer; }
+.edit-toggle { position: fixed; top: 16px; left: 16px; z-index: 10001; opacity: 0; pointer-events: none; transition: opacity .3s ease;
+  border: 0; border-radius: 999px; padding: 10px 16px; background: var(--red); color: #fff; font: 700 14px/1 var(--font-body); cursor: pointer; }
+.edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
+body.editing [contenteditable="true"] { outline: 2px dashed rgba(127,166,240,.8); outline-offset: 4px; cursor: text; }
+.toast { position: fixed; left: 50%; top: 22px; transform: translateX(-50%); z-index: 10002; background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 999px; font: 600 14px/1 var(--font-body); opacity: 0; transition: opacity .3s; pointer-events: none; }
+.toast.show { opacity: 1; }
+
+/* Reduced motion: show final states, keep the stage still */
+@media (prefers-reduced-motion: reduce) {
+  .route-bg path, .live i { animation: none !important; }
+  .packet { display: none; }
+}
+/* Print: every slide shows its final state */
+@media print {
+  .r, .s-title .env, .s-title .stamp, .mark .ring, .layer.now, .hop, .fstamp, .stamps .stamp { opacity: 1 !important; animation: none !important; transform: none; }
+  .draw, .mark .wave { stroke-dashoffset: 0 !important; animation: none !important; }
+  .progress, .notes-panel, .edit-hotzone, .edit-toggle, .toast { display: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage" aria-live="polite">
+
+<!-- =========================================================
+     SLIDE 1: TITLE
+     ========================================================= -->
+<section class="slide dark s-title active" data-title="Title">
+<!-- NOTES: Open with the ritual, not the tech. "Time Capsule lets you write something now and open it on a date you choose: a letter, a song, photos, a voice memo. For yourself, or with friends." Let the postmark land before you speak. Mention the URL is live right now; we will show it. -->
+  <div class="edge"></div><div class="edge b"></div>
+  <svg class="route-bg" viewBox="0 0 1920 1080" aria-hidden="true"><path d="M-40 1010 C 420 960, 640 700, 1000 660 S 1500 420, 1980 120"/></svg>
+  <p class="kicker r" style="--d:.1s">A project defense, December 2026</p>
+  <h1 class="r" style="--d:.25s"><span>Time</span><span>Capsule</span></h1>
+  <p class="tag letter r" style="--d:.45s">Write it now. Open it later.</p>
+  <p class="live r" style="--d:.7s"><i></i>time-capsule.ailab-sdu.com/app</p>
+  <div class="env" aria-hidden="true">
+    <div class="via">By airmail</div>
+    <div class="addr">To me, and the friends<br>I choose, on the day<br>the seal breaks.</div>
+    <div class="stamp"><div class="face"><b>2026</b>
+      <svg width="84" height="110" viewBox="0 0 84 110" fill="none" stroke="#EEF2F7" stroke-width="5" stroke-linecap="round"><path d="M8 6h68M8 104h68M14 6c0 30 28 34 28 49S14 74 14 104M70 6c0 30-28 34-28 49s28 19 28 49"/><path d="M28 94h28l-14-14z" fill="#EEF2F7"/></svg>
+      <small>Time Capsule</small></div></div>
+    <svg class="mark postmark" viewBox="0 0 420 250" fill="none" stroke="currentColor">
+      <defs><path id="rp1" d="M125 125 m-86 0 a86 86 0 1 1 172 0 a86 86 0 1 1 -172 0"/></defs>
+      <g class="ring">
+        <circle cx="125" cy="125" r="112" stroke-width="5"/><circle cx="125" cy="125" r="64" stroke-width="3"/>
+        <text font-family="Big Shoulders Display" font-weight="800" font-size="27" fill="currentColor" stroke="none" letter-spacing="3"><textPath href="#rp1">SEALED ✦ TIME CAPSULE ✦ SEALED ✦ </textPath></text>
+        <text x="125" y="120" text-anchor="middle" font-family="Big Shoulders Display" font-weight="900" font-size="40" fill="currentColor" stroke="none">2 DEC</text>
+        <text x="125" y="152" text-anchor="middle" font-family="Big Shoulders Display" font-weight="800" font-size="28" fill="currentColor" stroke="none">2026</text>
+      </g>
+      <path class="wave" stroke-width="5" d="M180 70 q20 -14 40 0 t40 0 t40 0 t40 0 t40 0"/>
+      <path class="wave" stroke-width="5" d="M190 100 q20 -14 40 0 t40 0 t40 0 t40 0 t40 0"/>
+      <path class="wave" stroke-width="5" d="M190 130 q20 -14 40 0 t40 0 t40 0 t40 0 t40 0"/>
+      <path class="wave" stroke-width="5" d="M180 160 q20 -14 40 0 t40 0 t40 0 t40 0 t40 0"/>
+    </svg>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 2: HOOK
+     ========================================================= -->
+<section class="slide paper s-hook" data-title="What it is">
+<!-- NOTES: One sentence: "It is mail for the future." Four kinds of content, sealed until the date. Three ways to send: to yourself, to a friend, or as a group capsule where friends tuck in notes. Invite the client to scan the code now and seal a capsule for one minute from now; we will open it at the end. -->
+  <div class="edge"></div>
+  <p class="kicker r" style="--d:.05s">What it is</p>
+  <h2 class="r" style="--d:.15s">Mail for the future</h2>
+  <p class="lede r" style="--d:.3s">Seal a letter, a song, photos and a voice memo until a date you choose. Write to yourself, to a friend, or fill one together.</p>
+  <div class="stamps" aria-hidden="true">
+    <div class="stamp st1" style="--d:.35s"><div class="face"><b>Letter</b><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"><rect x="5" y="11" width="38" height="26" rx="2"/><path d="M5 13l19 14 19-14"/></svg><small>Literata ink</small></div></div>
+    <div class="stamp st2" style="--d:.5s"><div class="face"><b>Song</b><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M18 36V10l22-4v26"/><circle cx="13" cy="36" r="5"/><circle cx="35" cy="32" r="5"/></svg><small>via iTunes</small></div></div>
+    <div class="stamp st3" style="--d:.65s"><div class="face"><b>Photo</b><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"><rect x="5" y="9" width="38" height="30" rx="2"/><path d="M5 33l12-11 10 9 6-5 10 9"/><circle cx="33" cy="18" r="3.5"/></svg><small>up to 10</small></div></div>
+    <div class="stamp st4" style="--d:.8s"><div class="face"><b>Voice</b><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><rect x="17" y="5" width="14" height="24" rx="7"/><path d="M10 22a14 14 0 0 0 28 0M24 36v7"/></svg><small>in the browser</small></div></div>
+  </div>
+  <div class="qr-card r" style="--d:.9s">
+    <div class="qr" role="img" aria-label="QR code for the live app"><svg viewBox="0 0 29 29" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM8 0h1v1h-1zM9 0h1v1h-1zM10 0h1v1h-1zM13 0h1v1h-1zM18 0h1v1h-1zM22 0h1v1h-1zM23 0h1v1h-1zM24 0h1v1h-1zM25 0h1v1h-1zM26 0h1v1h-1zM27 0h1v1h-1zM28 0h1v1h-1zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM10 1h1v1h-1zM12 1h1v1h-1zM13 1h1v1h-1zM14 1h1v1h-1zM16 1h1v1h-1zM18 1h1v1h-1zM19 1h1v1h-1zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM8 2h1v1h-1zM12 2h1v1h-1zM13 2h1v1h-1zM15 2h1v1h-1zM16 2h1v1h-1zM19 2h1v1h-1zM22 2h1v1h-1zM24 2h1v1h-1zM25 2h1v1h-1zM26 2h1v1h-1zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM10 3h1v1h-1zM11 3h1v1h-1zM13 3h1v1h-1zM16 3h1v1h-1zM17 3h1v1h-1zM20 3h1v1h-1zM22 3h1v1h-1zM24 3h1v1h-1zM25 3h1v1h-1zM26 3h1v1h-1zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM10 4h1v1h-1zM11 4h1v1h-1zM12 4h1v1h-1zM16 4h1v1h-1zM18 4h1v1h-1zM19 4h1v1h-1zM22 4h1v1h-1zM24 4h1v1h-1zM25 4h1v1h-1zM26 4h1v1h-1zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM17 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h1v1h-1zM23 6h1v1h-1zM24 6h1v1h-1zM25 6h1v1h-1zM26 6h1v1h-1zM27 6h1v1h-1zM28 6h1v1h-1zM9 7h1v1h-1zM10 7h1v1h-1zM12 7h1v1h-1zM13 7h1v1h-1zM14 7h1v1h-1zM15 7h1v1h-1zM16 7h1v1h-1zM18 7h1v1h-1zM0 8h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM9 8h1v1h-1zM10 8h1v1h-1zM16 8h1v1h-1zM17 8h1v1h-1zM21 8h1v1h-1zM24 8h1v1h-1zM26 8h1v1h-1zM27 8h1v1h-1zM28 8h1v1h-1zM4 9h1v1h-1zM7 9h1v1h-1zM8 9h1v1h-1zM11 9h1v1h-1zM13 9h1v1h-1zM14 9h1v1h-1zM15 9h1v1h-1zM16 9h1v1h-1zM18 9h1v1h-1zM19 9h1v1h-1zM20 9h1v1h-1zM24 9h1v1h-1zM26 9h1v1h-1zM27 9h1v1h-1zM1 10h1v1h-1zM2 10h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM9 10h1v1h-1zM11 10h1v1h-1zM13 10h1v1h-1zM15 10h1v1h-1zM16 10h1v1h-1zM17 10h1v1h-1zM18 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM0 11h1v1h-1zM4 11h1v1h-1zM7 11h1v1h-1zM8 11h1v1h-1zM14 11h1v1h-1zM17 11h1v1h-1zM20 11h1v1h-1zM21 11h1v1h-1zM22 11h1v1h-1zM24 11h1v1h-1zM25 11h1v1h-1zM28 11h1v1h-1zM0 12h1v1h-1zM3 12h1v1h-1zM5 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM9 12h1v1h-1zM10 12h1v1h-1zM11 12h1v1h-1zM12 12h1v1h-1zM13 12h1v1h-1zM14 12h1v1h-1zM16 12h1v1h-1zM19 12h1v1h-1zM20 12h1v1h-1zM22 12h1v1h-1zM23 12h1v1h-1zM28 12h1v1h-1zM0 13h1v1h-1zM3 13h1v1h-1zM4 13h1v1h-1zM8 13h1v1h-1zM11 13h1v1h-1zM12 13h1v1h-1zM14 13h1v1h-1zM15 13h1v1h-1zM16 13h1v1h-1zM18 13h1v1h-1zM22 13h1v1h-1zM23 13h1v1h-1zM24 13h1v1h-1zM25 13h1v1h-1zM26 13h1v1h-1zM27 13h1v1h-1zM28 13h1v1h-1zM0 14h1v1h-1zM2 14h1v1h-1zM5 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM11 14h1v1h-1zM12 14h1v1h-1zM14 14h1v1h-1zM15 14h1v1h-1zM17 14h1v1h-1zM18 14h1v1h-1zM19 14h1v1h-1zM21 14h1v1h-1zM22 14h1v1h-1zM23 14h1v1h-1zM24 14h1v1h-1zM26 14h1v1h-1zM28 14h1v1h-1zM1 15h1v1h-1zM4 15h1v1h-1zM10 15h1v1h-1zM12 15h1v1h-1zM13 15h1v1h-1zM14 15h1v1h-1zM15 15h1v1h-1zM18 15h1v1h-1zM21 15h1v1h-1zM23 15h1v1h-1zM26 15h1v1h-1zM28 15h1v1h-1zM0 16h1v1h-1zM1 16h1v1h-1zM2 16h1v1h-1zM4 16h1v1h-1zM5 16h1v1h-1zM6 16h1v1h-1zM8 16h1v1h-1zM10 16h1v1h-1zM18 16h1v1h-1zM19 16h1v1h-1zM20 16h1v1h-1zM23 16h1v1h-1zM25 16h1v1h-1zM0 17h1v1h-1zM1 17h1v1h-1zM7 17h1v1h-1zM8 17h1v1h-1zM11 17h1v1h-1zM12 17h1v1h-1zM15 17h1v1h-1zM18 17h1v1h-1zM19 17h1v1h-1zM20 17h1v1h-1zM24 17h1v1h-1zM26 17h1v1h-1zM27 17h1v1h-1zM0 18h1v1h-1zM1 18h1v1h-1zM2 18h1v1h-1zM4 18h1v1h-1zM6 18h1v1h-1zM8 18h1v1h-1zM11 18h1v1h-1zM12 18h1v1h-1zM13 18h1v1h-1zM14 18h1v1h-1zM15 18h1v1h-1zM17 18h1v1h-1zM19 18h1v1h-1zM21 18h1v1h-1zM22 18h1v1h-1zM24 18h1v1h-1zM25 18h1v1h-1zM28 18h1v1h-1zM0 19h1v1h-1zM1 19h1v1h-1zM2 19h1v1h-1zM3 19h1v1h-1zM5 19h1v1h-1zM7 19h1v1h-1zM8 19h1v1h-1zM10 19h1v1h-1zM11 19h1v1h-1zM12 19h1v1h-1zM13 19h1v1h-1zM15 19h1v1h-1zM19 19h1v1h-1zM21 19h1v1h-1zM25 19h1v1h-1zM26 19h1v1h-1zM0 20h1v1h-1zM1 20h1v1h-1zM3 20h1v1h-1zM4 20h1v1h-1zM5 20h1v1h-1zM6 20h1v1h-1zM7 20h1v1h-1zM8 20h1v1h-1zM9 20h1v1h-1zM10 20h1v1h-1zM11 20h1v1h-1zM13 20h1v1h-1zM15 20h1v1h-1zM16 20h1v1h-1zM17 20h1v1h-1zM19 20h1v1h-1zM20 20h1v1h-1zM21 20h1v1h-1zM22 20h1v1h-1zM23 20h1v1h-1zM24 20h1v1h-1zM25 20h1v1h-1zM26 20h1v1h-1zM27 20h1v1h-1zM8 21h1v1h-1zM9 21h1v1h-1zM13 21h1v1h-1zM15 21h1v1h-1zM19 21h1v1h-1zM20 21h1v1h-1zM24 21h1v1h-1zM25 21h1v1h-1zM0 22h1v1h-1zM1 22h1v1h-1zM2 22h1v1h-1zM3 22h1v1h-1zM4 22h1v1h-1zM5 22h1v1h-1zM6 22h1v1h-1zM8 22h1v1h-1zM9 22h1v1h-1zM11 22h1v1h-1zM12 22h1v1h-1zM13 22h1v1h-1zM15 22h1v1h-1zM18 22h1v1h-1zM19 22h1v1h-1zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM25 22h1v1h-1zM0 23h1v1h-1zM6 23h1v1h-1zM8 23h1v1h-1zM9 23h1v1h-1zM12 23h1v1h-1zM13 23h1v1h-1zM15 23h1v1h-1zM17 23h1v1h-1zM19 23h1v1h-1zM20 23h1v1h-1zM24 23h1v1h-1zM27 23h1v1h-1zM0 24h1v1h-1zM2 24h1v1h-1zM3 24h1v1h-1zM4 24h1v1h-1zM6 24h1v1h-1zM8 24h1v1h-1zM9 24h1v1h-1zM10 24h1v1h-1zM12 24h1v1h-1zM13 24h1v1h-1zM16 24h1v1h-1zM19 24h1v1h-1zM20 24h1v1h-1zM21 24h1v1h-1zM22 24h1v1h-1zM23 24h1v1h-1zM24 24h1v1h-1zM25 24h1v1h-1zM28 24h1v1h-1zM0 25h1v1h-1zM2 25h1v1h-1zM3 25h1v1h-1zM4 25h1v1h-1zM6 25h1v1h-1zM8 25h1v1h-1zM10 25h1v1h-1zM11 25h1v1h-1zM13 25h1v1h-1zM14 25h1v1h-1zM15 25h1v1h-1zM18 25h1v1h-1zM21 25h1v1h-1zM28 25h1v1h-1zM0 26h1v1h-1zM2 26h1v1h-1zM3 26h1v1h-1zM4 26h1v1h-1zM6 26h1v1h-1zM11 26h1v1h-1zM14 26h1v1h-1zM15 26h1v1h-1zM19 26h1v1h-1zM23 26h1v1h-1zM24 26h1v1h-1zM26 26h1v1h-1zM27 26h1v1h-1zM28 26h1v1h-1zM0 27h1v1h-1zM6 27h1v1h-1zM9 27h1v1h-1zM11 27h1v1h-1zM13 27h1v1h-1zM14 27h1v1h-1zM18 27h1v1h-1zM19 27h1v1h-1zM22 27h1v1h-1zM24 27h1v1h-1zM25 27h1v1h-1zM26 27h1v1h-1zM28 27h1v1h-1zM0 28h1v1h-1zM1 28h1v1h-1zM2 28h1v1h-1zM3 28h1v1h-1zM4 28h1v1h-1zM5 28h1v1h-1zM6 28h1v1h-1zM8 28h1v1h-1zM10 28h1v1h-1zM11 28h1v1h-1zM15 28h1v1h-1zM16 28h1v1h-1zM19 28h1v1h-1zM20 28h1v1h-1zM21 28h1v1h-1zM24 28h1v1h-1zM25 28h1v1h-1z"/></svg></div>
+    <div><h3>Try it live</h3><p>time-capsule.ailab-sdu.com/app</p><p>Sign up, seal a capsule for one minute from now, then break the seal.</p></div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDES 3-9: THE JOURNEY (one postmark per milestone)
+     Route, postmark, stack and counters are generated by JS
+     from the STAGES array at the bottom of this file.
+     ========================================================= -->
+<section class="slide dark s-stage" data-stage="1" data-title="3 Nov">
+<!-- NOTES: Week one, no server at all. Static pages, localStorage, live countdowns, light and dark themes. Why: prove the ritual of write, seal, wait, open before building infrastructure. The weakness we knew about: anyone could open DevTools and read their "sealed" letter. That weakness drives the next stage. -->
+  <div class="edge"></div>
+  <div data-route></div><div data-pm></div>
+  <div class="stage-head"><p class="kicker r" style="--d:.2s">Stage 1 of 7, 3 November</p><h2 class="r" style="--d:.3s">A letter in a desk drawer</h2></div>
+  <div class="rows">
+    <div class="row r" style="--d:.45s"><span class="lbl">Added</span><span class="txt">Static HTML, CSS and JS pages. Saves in localStorage, live countdowns, light and dark themes.</span></div>
+    <div class="row r" style="--d:.55s"><span class="lbl">Why</span><span class="txt">Prove the ritual first: write, seal, wait, open.</span></div>
+    <div class="row r" style="--d:.65s"><span class="lbl">Unlocked</span><span class="txt">A clickable product to test the idea on real people.</span></div>
+  </div>
+  <div data-ctr></div><div data-stack></div>
+</section>
+
+<section class="slide dark s-stage" data-stage="2" data-title="10 Nov">
+<!-- NOTES: We restructured into app/ with routers, schemas and services, and wrote a FastAPI backend. Data still lived in an in-memory list. The important shift: the server, not the browser, now decides whether a capsule may open. First 18 tests. -->
+  <div class="edge"></div>
+  <div data-route></div><div data-pm></div>
+  <div class="stage-head"><p class="kicker r" style="--d:.2s">Stage 2 of 7, 10 November</p><h2 class="r" style="--d:.3s">Opening a sorting office</h2></div>
+  <div class="rows">
+    <div class="row r" style="--d:.45s"><span class="lbl">Added</span><span class="txt">A FastAPI backend split into routers, schemas and services, with an in-memory store.</span></div>
+    <div class="row r" style="--d:.55s"><span class="lbl">Why</span><span class="txt">A browser can be edited by anyone. The server must hold the seal.</span></div>
+    <div class="row r" style="--d:.65s"><span class="lbl">Unlocked</span><span class="txt">Real rules: early opening refused. Swagger docs and the first tests.</span></div>
+  </div>
+  <div data-ctr></div><div data-stack></div>
+</section>
+
+<section class="slide dark s-stage" data-stage="3" data-title="11 Nov">
+<!-- NOTES: The pages now talk to the API. Song search goes through iTunes. We made opening manual: when the date arrives the capsule is "ready", and a person breaks the seal. A 10-second demo capsule lets anyone feel the moment without waiting a year. -->
+  <div class="edge"></div>
+  <div data-route></div><div data-pm></div>
+  <div class="stage-head"><p class="kicker r" style="--d:.2s">Stage 3 of 7, 11 November</p><h2 class="r" style="--d:.3s">The first delivery</h2></div>
+  <div class="rows">
+    <div class="row r" style="--d:.45s"><span class="lbl">Added</span><span class="txt">Front end connected to the API, iTunes song search, a manual Break the seal, a 10-second demo.</span></div>
+    <div class="row r" style="--d:.55s"><span class="lbl">Why</span><span class="txt">Opening should be a moment you choose, not a timer that fires while you sleep.</span></div>
+    <div class="row r" style="--d:.65s"><span class="lbl">Unlocked</span><span class="txt">The whole loop, end to end, in front of anyone, in under a minute.</span></div>
+  </div>
+  <div data-ctr></div><div data-stack></div>
+</section>
+
+<section class="slide dark s-stage" data-stage="4" data-title="17 Nov">
+<!-- NOTES: The PostgreSQL assignment. SQLAlchemy 2 typed models, Alembic migrations committed to Git, Docker Compose for Postgres 17. Group capsules: friends tuck signed notes in while it is sealed, up to 20. Opened capsules export as a keepsake text file. Say the three-layer sentence here for the first time. -->
+  <div class="edge"></div>
+  <div data-route></div><div data-pm></div>
+  <div class="stage-head"><p class="kicker r" style="--d:.2s">Stage 4 of 7, 17 November</p><h2 class="r" style="--d:.3s">A vault with rules</h2></div>
+  <div class="rows">
+    <div class="row r" style="--d:.45s"><span class="lbl">Added</span><span class="txt">PostgreSQL, SQLAlchemy 2 and Alembic migrations. Signed group notes. A keepsake export.</span></div>
+    <div class="row r" style="--d:.55s"><span class="lbl">Why</span><span class="txt">An in-memory list forgets everything on restart and has no relations.</span></div>
+    <div class="row r" style="--d:.65s"><span class="lbl">Unlocked</span><span class="txt">Durable data, and rules the database itself enforces.</span></div>
+  </div>
+  <div data-ctr></div><div data-stack></div>
+</section>
+
+<section class="slide dark s-stage" data-stage="5" data-title="18 Nov">
+<!-- NOTES: Seal a prediction with the letter; after opening, write a reflection on what actually happened. The archive got search and a Ready filter you can bookmark. We also wrote design docs: product context and the defense guide. This is where the product found its emotional core: then versus now. -->
+  <div class="edge"></div>
+  <div data-route></div><div data-pm></div>
+  <div class="stage-head"><p class="kicker r" style="--d:.2s">Stage 5 of 7, 18 November</p><h2 class="r" style="--d:.3s">Writing back</h2></div>
+  <div class="rows">
+    <div class="row r" style="--d:.45s"><span class="lbl">Added</span><span class="txt">Sealed predictions, reflections after opening, a searchable archive, design docs.</span></div>
+    <div class="row r" style="--d:.55s"><span class="lbl">Why</span><span class="txt">The best part of a capsule is comparing then with now.</span></div>
+    <div class="row r" style="--d:.65s"><span class="lbl">Unlocked</span><span class="txt">A reason to come back after the seal is broken.</span></div>
+  </div>
+  <div data-ctr></div><div data-stack></div>
+</section>
+
+<section class="slide dark s-stage" data-stage="6" data-title="22 Nov">
+<!-- NOTES: Accounts. Passwords stored only as bcrypt hashes, JWT bearer tokens, user and admin roles, ownership checked on every capsule. Admins are promoted only from the command line, never through the API. Test count doubled to 59. -->
+  <div class="edge"></div>
+  <div data-route></div><div data-pm></div>
+  <div class="stage-head"><p class="kicker r" style="--d:.2s">Stage 6 of 7, 22 November</p><h2 class="r" style="--d:.3s">Signed and sealed</h2></div>
+  <div class="rows">
+    <div class="row r" style="--d:.45s"><span class="lbl">Added</span><span class="txt">JWT auth, bcrypt password hashes, user and admin roles, ownership checks.</span></div>
+    <div class="row r" style="--d:.55s"><span class="lbl">Why</span><span class="txt">A shared classroom list is not private mail.</span></div>
+    <div class="row r" style="--d:.65s"><span class="lbl">Unlocked</span><span class="txt">"My capsules": the foundation for friends and sharing.</span></div>
+  </div>
+  <div data-ctr></div><div data-stack></div>
+</section>
+
+<section class="slide dark s-stage" data-stage="7" data-title="1–2 Dec">
+<!-- NOTES: Version 2 in two days, from a written spec. Friends, a feed, reactions, comments, notifications. Capsules addressed to friends, group contributors, mystery dates, photo and voice, visibility rules, Google sign-in. Then Docker on an Oracle ARM server behind a Cloudflare Tunnel, and fixes from an independent review. The Airmail redesign is the visual layer on top. Every item gets its own slide next. -->
+  <div class="edge"></div>
+  <div data-route></div><div data-pm></div>
+  <div class="stage-head"><p class="kicker r" style="--d:.2s">Stage 7 of 7, 1 to 2 December</p><h2 class="r" style="--d:.3s">Going airmail</h2></div>
+  <div class="rows">
+    <div class="row r" style="--d:.45s"><span class="lbl">Added</span><span class="txt">Friends, a feed, reactions, comments. Shared and mystery capsules, photo, voice, Google sign-in.</span></div>
+    <div class="row r" style="--d:.55s"><span class="lbl">Why</span><span class="txt">Time capsules are social: you write to people, and with them.</span></div>
+    <div class="row r" style="--d:.65s"><span class="lbl">Unlocked</span><span class="txt">A live product on our own server, redeployed with one command.</span></div>
+  </div>
+  <div data-ctr></div><div data-stack></div>
+</section>
+
+<!-- =========================================================
+     SLIDE 10: GROWTH
+     Values counted from git at each milestone commit (see presentation/README.md).
+     ========================================================= -->
+<section class="slide paper s-growth" data-title="Growth">
+<!-- NOTES: These numbers come from the repository, counted at each milestone commit, not estimated. 130 tests collected and passing. 45 route handlers. 11 tables built by 6 Alembic migrations. Lines are .py, .js, .html and .css tracked in Git. Point at the red bar: most of the growth is v2. -->
+  <div class="edge"></div>
+  <p class="kicker r" style="--d:.05s">Measured from Git, milestone by milestone</p>
+  <h2 class="title r" style="--d:.15s">One month, in numbers</h2>
+  <div class="tiles">
+    <div class="tile r" style="--d:.25s"><span class="count" data-to="130">130</span><span class="what">tests, all passing</span><span class="sub">each in a fresh, migrated schema</span>
+      <div class="bars" data-series="0,18,26,30,30,59,130" data-unit="tests"></div><div class="axis"><span>3 Nov</span><span>2 Dec</span></div></div>
+    <div class="tile r" style="--d:.35s"><span class="count" data-to="45">45</span><span class="what">API endpoints</span><span class="sub">auth, capsules, social, media</span>
+      <div class="bars" data-series="0,10,12,15,15,18,45" data-unit="endpoints"></div><div class="axis"><span>3 Nov</span><span>2 Dec</span></div></div>
+    <div class="tile r" style="--d:.45s"><span class="count" data-to="11">11</span><span class="what">database tables</span><span class="sub">built by 6 Alembic migrations</span>
+      <div class="bars" data-series="0,0,0,3,3,4,11" data-unit="tables"></div><div class="axis"><span>3 Nov</span><span>2 Dec</span></div></div>
+    <div class="tile r" style="--d:.55s"><span class="count" data-to="7938">7,938</span><span class="what">lines of code</span><span class="sub">Python, JS, HTML and CSS</span>
+      <div class="bars" data-series="1866,2699,3199,3647,3776,4477,7938" data-unit="lines"></div><div class="axis"><span>3 Nov</span><span>2 Dec</span></div></div>
+  </div>
+  <p class="foot r" style="--d:.7s">Bars show the seven milestones. Counted with <code>pytest --collect-only</code>, route decorators, <code>__tablename__</code> and <code>git ls-files</code> line counts at each milestone commit.</p>
+</section>
+
+<!-- =========================================================
+     SLIDE 11: ARCHITECTURE
+     ========================================================= -->
+<section class="slide dark s-arch" data-title="Architecture">
+<!-- NOTES: Follow the red packet. The browser talks HTTPS to Cloudflare. A tunnel daemon on our Oracle VM dials out to Cloudflare, so the server opens no inbound ports. Inside Docker Compose, the FastAPI container: middleware (rate limit, upload cap, no-store caching), routers for HTTP only, services for every rule and row lock, SQLAlchemy models. PostgreSQL 17 lives in its own container with a volume; photos and voice go to a media volume. The blue packet is the response. iTunes and Google are the only outside calls. -->
+  <div class="edge"></div>
+  <div class="head"><p class="kicker r" style="--d:.05s">Architecture</p><h2 class="title r" style="--d:.15s">One request, end to end</h2></div>
+  <div class="legend-arch r" style="--d:.3s"><span><i style="background:var(--red-lift)"></i>request</span><span><i style="background:var(--blue-lift)"></i>response</span></div>
+  <svg class="diagram" viewBox="0 0 1920 1080" aria-label="Architecture diagram">
+    <!-- frames -->
+    <rect class="frame" x="780" y="270" width="1020" height="740" rx="18"/>
+    <text class="frame-label" x="806" y="306">Oracle Cloud VM, arm64, Docker Compose</text>
+    <rect class="frame" x="1080" y="330" width="410" height="650" rx="14" style="stroke-dasharray:none;stroke:rgba(127,166,240,.45)"/>
+    <text class="frame-label" x="1100" y="364" style="fill:var(--blue-lift)">app container: FastAPI</text>
+    <!-- wires -->
+    <path class="wire" d="M370 510 H460 M690 510 H820 M1020 510 H1110 M1285 490 V515 M1285 615 V640 M1285 740 V765 M1460 815 H1540 M1460 780 H1500 V470 H1540"/>
+    <path class="wire dot" d="M1110 720 H1050 V820 H370 M1110 700 H1040 V925 H370"/>
+    <!-- packets travel under the boxes, so a box "swallows" the request while it works -->
+    <path class="packet req" d="M250 500 H1060 V440 H1285 V815 H1500 V470 H1650"/>
+    <path class="packet res" d="M1650 520 H1520 V560 H250"/>
+    <!-- boxes -->
+    <g class="box hot r" style="--d:.2s"><rect x="120" y="420" width="250" height="180" rx="10"/><text class="t" x="145" y="480">Browser</text><text class="s" x="145" y="516">HTML, CSS,</text><text class="s" x="145" y="544">ES modules, no build</text></g>
+    <g class="box r" style="--d:.3s"><rect x="460" y="440" width="230" height="140" rx="10"/><text class="t" x="485" y="500">Cloudflare</text><text class="s" x="485" y="536">HTTPS edge</text></g>
+    <g class="box r" style="--d:.4s"><rect x="820" y="440" width="200" height="140" rx="10"/><text class="t" x="845" y="500">cloudflared</text><text class="s" x="845" y="536">tunnel, dials out</text></g>
+    <g class="box r" style="--d:.5s"><rect x="1110" y="390" width="350" height="100" rx="10"/><text class="t" x="1135" y="436">Middleware</text><text class="s" x="1135" y="468">rate limit, upload cap, no-store</text></g>
+    <g class="box r" style="--d:.6s"><rect x="1110" y="515" width="350" height="100" rx="10"/><text class="t" x="1135" y="561">Routers</text><text class="s" x="1135" y="593">HTTP only: status codes, schemas</text></g>
+    <g class="box r" style="--d:.7s"><rect x="1110" y="640" width="350" height="100" rx="10"/><text class="t" x="1135" y="686">Services</text><text class="s" x="1135" y="718">rules, row locks, visibility</text></g>
+    <g class="box r" style="--d:.8s"><rect x="1110" y="765" width="350" height="100" rx="10"/><text class="t" x="1135" y="811">SQLAlchemy 2 models</text><text class="s" x="1135" y="843">11 tables, typed mappings</text></g>
+    <g class="box r" style="--d:.9s"><rect x="1540" y="390" width="220" height="200" rx="10"/><ellipse cx="1650" cy="420" rx="80" ry="16" fill="none" stroke="rgba(163,173,196,.55)" stroke-width="2"/><text class="t" x="1565" y="490">PostgreSQL 17</text><text class="s" x="1565" y="526">own container,</text><text class="s" x="1565" y="554">data volume</text></g>
+    <g class="box r" style="--d:1s"><rect x="1540" y="745" width="220" height="140" rx="10"/><text class="t" x="1565" y="802">Media volume</text><text class="s" x="1565" y="838">photo, voice, avatars</text></g>
+    <g class="box r" style="--d:1.1s"><rect x="120" y="780" width="250" height="80" rx="10"/><text class="t" x="145" y="831" style="font-size:28px">iTunes Search</text></g>
+    <g class="box r" style="--d:1.2s"><rect x="120" y="885" width="250" height="80" rx="10"/><text class="t" x="145" y="936" style="font-size:28px">Google ID tokens</text></g>
+  </svg>
+</section>
+
+<!-- =========================================================
+     SLIDE 12: DATA MODEL
+     ========================================================= -->
+<section class="slide paper s-er" data-title="Data model">
+<!-- NOTES: Two hubs: users and capsules. Capsules own recipients (by email), notes and media. Users meet capsules through capsule_members, with a role of recipient or contributor. The social tables hang off both: friendships stored once per pair with low_id less than high_id, activities for the feed, reactions with one per user per capsule, comments, notifications. Every foreign key cascades except media's uploader, which is set to null so a group capsule keeps its photos if a contributor leaves. The red stamp is the seal itself as a CHECK constraint. -->
+  <div class="edge"></div>
+  <div class="head"><p class="kicker r" style="--d:.05s">Data model, 11 tables</p><h2 class="title r" style="--d:.15s">Two hubs, nine satellites</h2></div>
+  <div class="er-wrap">
+  <svg class="diagram er-lines" viewBox="0 0 1920 1080" aria-hidden="true">
+    <path class="draw" style="--d:.5s" d="M285 395 V455"/>
+    <path class="draw" style="--d:.55s" d="M285 640 V720"/>
+    <path class="draw" style="--d:.6s" d="M450 540 H 520"/>
+    <path class="draw" style="--d:.6s" d="M450 520 C 490 520, 480 330, 520 330"/>
+    <path class="draw" style="--d:.65s" d="M450 560 C 490 560, 480 760, 520 760"/>
+    <path class="draw" style="--d:.65s" d="M450 580 C 470 580, 470 930, 520 930"/>
+    <path class="draw" style="--d:.7s" d="M850 330 C 880 330, 880 500, 910 500"/>
+    <path class="draw" style="--d:.7s" d="M850 545 H 910"/>
+    <path class="draw" style="--d:.75s" d="M850 760 C 880 760, 880 590, 910 590"/>
+    <path class="draw" style="--d:.75s" d="M850 930 C 885 930, 885 640, 910 640"/>
+    <path class="draw" style="--d:.8s" d="M1290 470 C 1320 470, 1300 330, 1340 330"/>
+    <path class="draw" style="--d:.8s" d="M1290 545 H 1340"/>
+    <path class="draw" style="--d:.85s" d="M1290 620 C 1320 620, 1300 760, 1340 760"/>
+  </svg>
+  <div class="ent r" style="left:120px;top:255px;--d:.3s"><h3>friendships</h3><p><code>low_id &lt; high_id</code>, one row per pair</p></div>
+  <div class="ent r" style="left:120px;top:455px;--d:.2s;border-top-color:var(--red)"><h3>users</h3><p>unique email, username, Google subject. Role: user or admin</p></div>
+  <div class="ent r" style="left:120px;top:720px;--d:.35s"><h3>notifications</h3><p>JSONB payload. "Ready" sent once per capsule per user</p></div>
+  <div class="ent r" style="left:520px;top:255px;--d:.4s"><h3>capsule_members</h3><p>key (capsule, user), role: recipient or contributor</p></div>
+  <div class="ent r" style="left:520px;top:470px;--d:.45s"><h3>activities</h3><p>sealed, opened, friends. Indexed for the feed</p></div>
+  <div class="ent r" style="left:520px;top:685px;--d:.5s"><h3>reactions</h3><p>one per user per capsule, five fixed kinds</p></div>
+  <div class="ent r" style="left:520px;top:870px;--d:.55s"><h3>comments</h3><p>1 to 500 characters</p></div>
+  <div class="ent hub r" style="left:910px;top:420px;--d:.25s"><h3>capsules</h3><p>owner → users<br><code>open_at &gt; created_at</code><br>reflection only after opening<br>visibility: private, friends, public</p><span class="seal-tag"><b>The seal, as a CHECK</b>opened_at ≥ open_at</span></div>
+  <div class="ent r" style="left:1340px;top:255px;--d:.6s;width:300px"><h3>recipients</h3><p>unique (capsule, email)</p></div>
+  <div class="ent r" style="left:1340px;top:470px;--d:.65s;width:300px"><h3>capsule_notes</h3><p>signature and text never blank</p></div>
+  <div class="ent r" style="left:1340px;top:685px;--d:.7s;width:300px"><h3>media</h3><p>uploader set to null if they leave; files stay</p></div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 13: THE SEAL GUARANTEE
+     ========================================================= -->
+<section class="slide dark s-seal" data-title="The seal">
+<!-- NOTES: Our strongest engineering claim: sealed content never leaks, to anyone, including the owner, recipients, an admin, or the feed. Three layers. Schemas: the output contract has optional fields, and a note POST only ever returns a count. Services: one serializer releases letter, song, prediction, notes and media only once opened_at is set; opening takes a SELECT FOR UPDATE row lock so two simultaneous openers cannot both win; the loser gets 409. Database: the CHECK constraint makes an early opening unrepresentable, even through manual SQL. Then name a test: test_sealed_content_across_reads tries five different readers, including an admin and an anonymous visitor. -->
+  <div class="edge"></div>
+  <div class="head"><p class="kicker r" style="--d:.05s">Our key engineering strength</p><h2 class="title r" style="--d:.15s">The seal never leaks</h2></div>
+  <svg class="rings" viewBox="0 0 720 720" aria-label="Three layers around sealed content">
+    <defs>
+      <path id="ringA" d="M360 360 m-318 0 a318 318 0 1 1 636 0 a318 318 0 1 1 -636 0"/>
+      <path id="ringB" d="M360 360 m-228 0 a228 228 0 1 1 456 0 a228 228 0 1 1 -456 0"/>
+      <path id="ringC" d="M360 360 m-140 0 a140 140 0 1 1 280 0 a140 140 0 1 1 -280 0"/>
+    </defs>
+    <circle class="draw" style="--d:.3s;--dur:1.4s" cx="360" cy="360" r="340" fill="none" stroke="var(--gold-lift)" stroke-width="4"/>
+    <circle class="draw" style="--d:.6s;--dur:1.4s" cx="360" cy="360" r="250" fill="none" stroke="var(--blue-lift)" stroke-width="4"/>
+    <circle class="draw" style="--d:.9s;--dur:1.4s" cx="360" cy="360" r="162" fill="none" stroke="var(--red-lift)" stroke-width="4"/>
+    <text class="lab r" style="--d:.9s" fill="var(--gold-lift)"><textPath href="#ringA" startOffset="2%">3 DATABASE CONSTRAINTS ✦ THE LAST WORD ✦</textPath></text>
+    <text class="lab r" style="--d:1.1s" fill="var(--blue-lift)"><textPath href="#ringB" startOffset="4%">2 SERVICES ✦ ROW LOCKS ✦</textPath></text>
+    <text class="lab r" style="--d:1.3s" fill="var(--red-lift)"><textPath href="#ringC" startOffset="6%">1 SCHEMAS ✦</textPath></text>
+    <g class="r r-scale" style="--d:1.4s">
+      <rect x="270" y="300" width="180" height="120" fill="var(--sheet)"/>
+      <path d="M270 300 L360 372 L450 300" fill="none" stroke="var(--ink)" stroke-width="4"/>
+      <circle cx="360" cy="372" r="30" fill="var(--red)"/>
+      <path d="M350 372 h20 M360 362 v20" stroke="var(--paper)" stroke-width="4" stroke-linecap="round"/>
+    </g>
+  </svg>
+  <div class="layers3">
+    <div class="l3 r" style="--d:.5s;color:var(--red-lift)"><span class="n">1</span><div><h3>Schemas</h3><p>Letter, song, prediction and notes are optional in every response. Adding a note returns only a count.</p></div></div>
+    <div class="l3 r" style="--d:.7s;color:var(--blue-lift)"><span class="n">2</span><div><h3>Services</h3><p>One serializer releases content only after <code>opened_at</code> is set. Opening takes a row lock: the first opener wins, the second gets 409.</p></div></div>
+    <div class="l3 r" style="--d:.9s;color:var(--gold-lift)"><span class="n">3</span><div><h3>Database</h3><p>CHECK constraints make an early opening, or a reflection before opening, impossible to store, even with manual SQL.</p></div></div>
+  </div>
+  <p class="proof r" style="--d:1.1s"><span>Proved by</span><code>test_sealed_content_across_reads</code><code>test_notes_stay_hidden_until_opened</code><code>test_hidden_child_records</code><span>Sealed media is refused even to the owner and an admin.</span></p>
+</section>
+
+<!-- =========================================================
+     SLIDE 14: SECURITY
+     ========================================================= -->
+<section class="slide paper s-sec" data-title="Security">
+<!-- NOTES: Walk the sheet left to right. bcrypt with salt, JWT with a 60-minute lifetime that requires exp and sub. Visibility is checked on every read, every feed item and every file. A capsule you may not see returns 404, not 403, so you cannot even learn that it exists. Uploads are capped while streaming, before the body is fully read, and the real type is checked from magic bytes, not the file name. Login and sign-up are limited to 10 a minute per real client IP; forwarded headers are trusted only when the connection comes from the tunnel. Finally the process: a second AI model reviewed the backend, raised 14 findings, and the fixes are in two commits. -->
+  <div class="edge"></div>
+  <div class="head"><p class="kicker r" style="--d:.05s">Security</p><h2 class="title r" style="--d:.15s">A sheet of safeguards</h2></div>
+  <div class="sheet6">
+    <div class="sec r r-scale" style="--d:.2s"><div class="face"><h3>bcrypt <small>passwords</small></h3><p>Stored only as salted bcrypt hashes. Google-only accounts have no password at all.</p></div></div>
+    <div class="sec r r-scale" style="--d:.3s"><div class="face"><h3>JWT <small>sessions</small></h3><p>HS256 bearer tokens that expire after 60 minutes. Admins are made only from the command line.</p></div></div>
+    <div class="sec r r-scale" style="--d:.4s"><div class="face"><h3>Visibility <small>3 levels</small></h3><p>Private, friends or public, checked on every read, feed item and file download.</p></div></div>
+    <div class="sec r r-scale" style="--d:.5s"><div class="face"><h3>404, not 403 <small>no leaks</small></h3><p>A capsule you may not see does not exist for you. Its existence never leaks.</p></div></div>
+    <div class="sec r r-scale" style="--d:.6s"><div class="face"><h3>Uploads <small>10 MB</small></h3><p>Size capped while streaming. The real type is checked from magic bytes, not the file name.</p></div></div>
+    <div class="sec r r-scale" style="--d:.7s"><div class="face"><h3>Rate limit <small>real IP</small></h3><p>10 sign-ins or sign-ups per minute per client. Proxy headers trusted only from the tunnel.</p></div></div>
+  </div>
+  <p class="strip r" style="--d:.9s"><i></i>Reviewed by a second AI model: 14 backend findings, fixed in commits 73687d4 and 9002c65.</p>
+</section>
+
+<!-- =========================================================
+     SLIDES 15-18: FEATURE SHOWCASE
+     Screenshot slots: presentation/img/<name>.png
+     ========================================================= -->
+<section class="slide paper s-feat" data-title="Seal it">
+<!-- NOTES: Creating a capsule is a postage route: write, attach, address, seal. Pick a template, add a song, photos, record a voice memo right in the browser. Address it to yourself, to friends as recipients, or invite contributors. A mystery date shows friends the stamp but not the day. Sealing is the moment: the stamp lands and the postmark strikes. -->
+  <div class="edge"></div>
+  <div class="feat-text">
+    <p class="kicker r" style="--d:.05s">What it feels like, 1 of 4</p>
+    <h2 class="title r" style="--d:.15s">Seal it</h2>
+    <p class="lede r" style="--d:.25s">A composer shaped like a postage route: write, attach, address, seal.</p>
+    <ul class="delights">
+      <li class="r" style="--d:.4s">Seven templates, from "Me in 1 year" to "Baby's 18th".</li>
+      <li class="r" style="--d:.5s">A song from iTunes, photos, and a voice memo recorded in the browser.</li>
+      <li class="r" style="--d:.6s">A mystery date: friends see the stamp, never the day.</li>
+    </ul>
+  </div>
+  <figure class="shot desk r r-scale" style="left:790px;top:190px;width:1000px;--d:.3s"><img src="img/create.png" alt="Creating a capsule"><div class="ph"><span class="pt">New capsule</span><span class="pl"></span><span class="pl short"></span><span class="pcards"><span></span><span></span><span></span></span></div></figure>
+  <p class="cap r" style="left:790px;top:860px;width:1000px;--d:.5s"><b>Create</b>Write, Attach, Address, Seal.</p>
+</section>
+
+<section class="slide paper s-feat" data-title="Break the seal">
+<!-- NOTES: The emotional peak of the product. When the date passes, the stamp turns gold: act now. Nothing opens by itself; a person breaks the seal. The flap lifts, the letter slides out, the cancellation lines draw across the stamp. Then the opened capsule: the letter in a reading face, the photos and voice, the song, notes from friends as small slips, and the prediction next to the reflection. -->
+  <div class="edge"></div>
+  <div class="head"><p class="kicker r" style="--d:.05s">What it feels like, 2 of 4</p><h2 class="title r" style="--d:.15s">Break the seal</h2></div>
+  <figure class="shot desk r r-scale" style="left:150px;top:350px;width:500px;--d:.25s"><img src="img/break-seal-1.png" alt="A capsule ready to open"><div class="ph"><span class="pt">Ready</span><span class="pl"></span><span class="pcards"><span></span></span></div></figure>
+  <figure class="shot desk r r-scale" style="left:710px;top:350px;width:500px;--d:.45s"><img src="img/break-seal-2.png" alt="The seal breaking"><div class="ph"><span class="pt">Opening</span><span class="pl short"></span><span class="pcards"><span></span></span></div></figure>
+  <figure class="shot desk r r-scale" style="left:1270px;top:350px;width:500px;--d:.65s"><img src="img/capsule-open.png" alt="An opened capsule"><div class="ph"><span class="pt">Opened</span><span class="pl"></span><span class="pcards"><span></span><span></span><span></span></span></div></figure>
+  <div class="chev r" style="left:650px;top:490px;--d:.4s"></div>
+  <div class="chev r" style="left:1210px;top:490px;--d:.6s"></div>
+  <p class="cap r" style="left:150px;top:700px;width:500px;--d:.4s"><b>1. Ready</b>A gold stamp means the date has come.</p>
+  <p class="cap r" style="left:710px;top:700px;width:500px;--d:.6s"><b>2. The flap lifts</b>A person breaks the seal; nothing opens by itself.</p>
+  <p class="cap r" style="left:1270px;top:700px;width:500px;--d:.8s"><b>3. Opened</b>Letter, media, song, friends' notes, then and now.</p>
+  <p class="letter r" style="position:absolute;left:150px;top:880px;width:1500px;font-size:40px;color:var(--ink);--d:1s">"Even when the date arrives, the letter stays closed until someone breaks the seal."</p>
+</section>
+
+<section class="slide paper s-feat" data-title="Share it">
+<!-- NOTES: The social layer. The feed shows postcards when friends seal or open capsules; sealed ones show only the stamp and the countdown. Friends: search, send, accept. Profiles have a stamp album of opened capsules you are allowed to see. Reactions and comments only exist on opened capsules. -->
+  <div class="edge"></div>
+  <div class="head"><p class="kicker r" style="--d:.05s">What it feels like, 3 of 4</p><h2 class="title r" style="--d:.15s">Share it</h2></div>
+  <figure class="shot desk r r-scale" style="left:150px;top:350px;width:500px;transform:rotate(-1.5deg);--d:.25s"><img src="img/feed.png" alt="Friends feed"><div class="ph"><span class="pt">Feed</span><span class="pcards"><span></span><span></span><span></span></span></div></figure>
+  <figure class="shot desk r r-scale" style="left:710px;top:370px;width:500px;transform:rotate(1deg);--d:.4s"><img src="img/friends.png" alt="Friends page"><div class="ph"><span class="pt">Friends</span><span class="pl"></span><span class="pl short"></span><span class="pcards"><span></span><span></span><span></span></span></div></figure>
+  <figure class="shot desk r r-scale" style="left:1270px;top:350px;width:500px;transform:rotate(-1deg);--d:.55s"><img src="img/profile.png" alt="Profile page"><div class="ph"><span class="pt">Profile</span><span class="pl short"></span><span class="pcards"><span></span><span></span><span></span></span></div></figure>
+  <p class="cap r" style="left:150px;top:720px;width:480px;--d:.45s"><b>Feed</b>A postcard when a friend seals or opens. Sealed ones show only the stamp.</p>
+  <p class="cap r" style="left:710px;top:720px;width:480px;--d:.6s"><b>Friends</b>Search, request, accept. Shared capsules need an accepted friend.</p>
+  <p class="cap r" style="left:1270px;top:720px;width:480px;--d:.75s"><b>Profile</b>A stamp album of opened capsules you may see.</p>
+  <p class="letter r" style="position:absolute;left:150px;top:900px;width:1500px;font-size:38px;color:var(--ink);--d:.9s">Reactions and comments only exist after opening: nobody can react to a secret.</p>
+</section>
+
+<section class="slide paper s-feat" data-title="Everywhere">
+<!-- NOTES: The landing page explains the idea to a visitor in one screen. Home is your sorting office: ready capsules first, then in transit, the inbox from friends, and the opened archive. And it all works on a phone, down to 360 pixels, with a bottom tab bar. -->
+  <div class="edge"></div>
+  <div class="head"><p class="kicker r" style="--d:.05s">What it feels like, 4 of 4</p><h2 class="title r" style="--d:.15s">From first visit to your pocket</h2></div>
+  <figure class="shot desk r r-scale" style="left:150px;top:300px;width:820px;--d:.25s"><img src="img/landing.png" alt="Landing page"><div class="ph"><span class="pt">Write it now.</span><span class="pl"></span><span class="pl short"></span><span class="pcards"><span></span><span></span><span></span></span></div></figure>
+  <figure class="shot desk r r-scale" style="left:760px;top:470px;width:640px;--d:.45s"><img src="img/home.png" alt="Home page"><div class="ph"><span class="pt">Home</span><span class="pl short"></span><span class="pcards"><span></span><span></span><span></span></span></div></figure>
+  <figure class="shot phone r r-scale" style="left:1470px;top:250px;width:300px;--d:.65s"><img src="img/mobile.png" alt="Time Capsule on a phone"><div class="ph"><span class="pt">Home</span><span class="pl"></span><span class="pcards"><span></span><span></span></span></div></figure>
+  <p class="cap r" style="left:150px;top:850px;width:560px;--d:.5s"><b>Landing and home</b>Ready capsules first, then in transit, inbox and archive.</p>
+  <p class="cap r" style="left:1420px;top:925px;width:400px;--d:.8s"><b>Phone</b>Down to 360 px wide.</p>
+</section>
+
+<!-- =========================================================
+     SLIDE 19: DEPLOY
+     ========================================================= -->
+<section class="slide dark s-deploy" data-title="Deploy">
+<!-- NOTES: v2 deploys from the v2 branch. On the server, deploy.sh pulls with fast-forward only, creates secrets on the first run, builds the image natively on the ARM VM, and brings up Postgres and the app with health checks; the entrypoint applies Alembic migrations before uvicorn starts. The app listens only on localhost:8010. cloudflared publishes it through the tunnel, so no inbound port is open. One command to redeploy. -->
+  <div class="edge"></div>
+  <div class="head"><p class="kicker r" style="--d:.05s">Deploy path</p><h2 class="title r" style="--d:.15s">From a branch to a live URL</h2></div>
+  <div class="hops">
+    <svg width="1620" height="180" viewBox="0 0 1620 180" style="position:absolute;left:0;top:0" aria-hidden="true"><path class="draw" style="--d:.2s;--dur:2.2s" d="M110 85 H1510" stroke="var(--soft)" stroke-width="3" stroke-dasharray="4 12" fill="none"/></svg>
+    <div class="hop" style="left:0;--d:.3s"><div class="disc"><b>Git</b></div><p>branch v2, fast-forward pull</p></div>
+    <div class="hop" style="left:280px;--d:.5s"><div class="disc"><b>Docker</b></div><p>image built on arm64</p></div>
+    <div class="hop" style="left:560px;--d:.7s"><div class="disc"><b>Compose</b></div><p>Postgres and app, health checks</p></div>
+    <div class="hop" style="left:840px;--d:.9s"><div class="disc"><b>Oracle VM</b></div><p>Ubuntu 24.04, arm64</p></div>
+    <div class="hop" style="left:1120px;--d:1.1s"><div class="disc"><b>Tunnel</b></div><p>Cloudflare, no open ports</p></div>
+    <div class="hop live-hop" style="left:1400px;--d:1.3s"><div class="disc"><b>Live</b></div><p>time-capsule.ailab-sdu.com</p></div>
+  </div>
+  <pre class="term r" style="--d:1.4s"><span class="c"># one command to redeploy</span>
+<span class="p">$</span> ssh ubuntu@&lt;server&gt;
+<span class="p">$</span> cd ~/time-capsule &amp;&amp; sh deploy/deploy.sh
+<span class="c">  git pull --ff-only · compose up --build --wait</span>
+<span class="ok">  Deployment healthy.</span></pre>
+  <div class="facts">
+    <p class="r" style="--d:1.6s"><b>Migrations on start.</b> The entrypoint runs <code>alembic upgrade head</code>, then uvicorn.</p>
+    <p class="r" style="--d:1.75s"><b>Secrets out of Git.</b> Generated into <code>.env</code> on the first run.</p>
+    <p class="r" style="--d:1.9s"><b>Private by default.</b> The app binds to 127.0.0.1:8010 only.</p>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 20: PROCESS
+     ========================================================= -->
+<section class="slide paper s-proc" data-title="Process">
+<!-- NOTES: We used AI heavily and we want to be direct about how. A written spec with anti-goals came first: never leak sealed content, never break the assignment story, no secrets in Git. Separate AI workers built backend, frontend and deployment in separate Git worktrees on disjoint files. Tests are the contract: every worker reported a passing suite before merge, and each test runs in its own migrated schema. Then a different model reviewed the code, and a design audit led to the Airmail redesign. People made the decisions: scope, branch rules, and what ships. -->
+  <div class="edge"></div>
+  <div class="head"><p class="kicker r" style="--d:.05s">How we worked</p><h2 class="title r" style="--d:.15s">AI-assisted, human-owned</h2></div>
+  <div class="steps">
+    <div class="step r" style="--d:.25s"><span class="n">1</span><h3>Spec first</h3><p>A written design with anti-goals, approved before any code. It lives in <code>docs/superpowers/specs</code>.</p></div>
+    <div class="step r" style="--d:.4s"><span class="n">2</span><h3>Parallel builders</h3><p>Backend, frontend and deploy built by separate AI workers, in separate worktrees, on disjoint files.</p></div>
+    <div class="step r" style="--d:.55s"><span class="n">3</span><h3>Tests as contract</h3><p>No merge without a passing suite. 130 tests, each in a fresh migrated PostgreSQL schema.</p></div>
+    <div class="step r" style="--d:.7s"><span class="n">4</span><h3>Cross-model review</h3><p>A second model reviewed the backend: 14 findings, all fixed. A design audit led to Airmail.</p></div>
+  </div>
+  <p class="quote letter r" style="--d:.9s">The machines wrote a lot of the code. We decided what it must do, and checked that it does.</p>
+</section>
+
+<!-- =========================================================
+     SLIDE 21: ROADMAP
+     ========================================================= -->
+<section class="slide paper s-road" data-title="Roadmap">
+<!-- NOTES: These were explicit non-goals of the v2 spec, so they are designed-for but not built. Email delivery when a capsule opens. A progressive web app: installable, with push when a seal is ready. Prediction betting: friends stake guesses on your sealed prediction, and the seal settles it. Location-locked capsules that open only where they were sealed. The data model already has the hooks: notifications, members, predictions. -->
+  <div class="edge"></div>
+  <div class="head"><p class="kicker r" style="--d:.05s">What comes next</p><h2 class="title r" style="--d:.15s">Stamps not yet issued</h2></div>
+  <div class="future">
+    <div class="fstamp" style="--d:.25s"><div class="face"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><rect x="5" y="11" width="38" height="26" rx="2"/><path d="M5 13l19 14 19-14"/></svg><h3>Email delivery</h3><p>The letter arrives in your inbox on the day it opens.</p><span class="issue">Next issue</span></div></div>
+    <div class="fstamp" style="--d:.4s"><div class="face"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><rect x="14" y="4" width="20" height="40" rx="4"/><path d="M21 38h6"/></svg><h3>Installable app</h3><p>A PWA on your home screen, with a push when a seal is ready.</p><span class="issue">Next issue</span></div></div>
+    <div class="fstamp" style="--d:.55s"><div class="face"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="24" cy="24" r="18"/><path d="M24 14v10l7 5"/></svg><h3>Prediction betting</h3><p>Friends stake guesses on your prediction. The seal settles it.</p><span class="issue">Later</span></div></div>
+    <div class="fstamp" style="--d:.7s"><div class="face"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M24 44s14-13 14-24a14 14 0 0 0-28 0c0 11 14 24 14 24z"/><circle cx="24" cy="20" r="5"/></svg><h3>Location-locked</h3><p>A capsule that opens only where it was sealed.</p><span class="issue">Later</span></div></div>
+  </div>
+</section>
+
+<!-- =========================================================
+     SLIDE 22: CLOSE
+     ========================================================= -->
+<section class="slide dark s-close" data-title="Thank you">
+<!-- NOTES: Bookend the title: we said "Write it now. Open it later." Now is later. If the client sealed a one-minute capsule at the start, ask them to break the seal now, live. Then take questions. Keep the QR code on screen. -->
+  <div class="edge"></div><div class="edge b"></div>
+  <p class="kicker r" style="--d:.05s">Write it now. Open it later.</p>
+  <h1 class="r" style="--d:.2s">Later<br>is now.</h1>
+  <div class="qr-card r" style="--d:.6s">
+    <div class="qr" role="img" aria-label="QR code for the live app"><svg viewBox="0 0 29 29" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM8 0h1v1h-1zM9 0h1v1h-1zM10 0h1v1h-1zM13 0h1v1h-1zM18 0h1v1h-1zM22 0h1v1h-1zM23 0h1v1h-1zM24 0h1v1h-1zM25 0h1v1h-1zM26 0h1v1h-1zM27 0h1v1h-1zM28 0h1v1h-1zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM10 1h1v1h-1zM12 1h1v1h-1zM13 1h1v1h-1zM14 1h1v1h-1zM16 1h1v1h-1zM18 1h1v1h-1zM19 1h1v1h-1zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM8 2h1v1h-1zM12 2h1v1h-1zM13 2h1v1h-1zM15 2h1v1h-1zM16 2h1v1h-1zM19 2h1v1h-1zM22 2h1v1h-1zM24 2h1v1h-1zM25 2h1v1h-1zM26 2h1v1h-1zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM10 3h1v1h-1zM11 3h1v1h-1zM13 3h1v1h-1zM16 3h1v1h-1zM17 3h1v1h-1zM20 3h1v1h-1zM22 3h1v1h-1zM24 3h1v1h-1zM25 3h1v1h-1zM26 3h1v1h-1zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM10 4h1v1h-1zM11 4h1v1h-1zM12 4h1v1h-1zM16 4h1v1h-1zM18 4h1v1h-1zM19 4h1v1h-1zM22 4h1v1h-1zM24 4h1v1h-1zM25 4h1v1h-1zM26 4h1v1h-1zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM17 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h1v1h-1zM23 6h1v1h-1zM24 6h1v1h-1zM25 6h1v1h-1zM26 6h1v1h-1zM27 6h1v1h-1zM28 6h1v1h-1zM9 7h1v1h-1zM10 7h1v1h-1zM12 7h1v1h-1zM13 7h1v1h-1zM14 7h1v1h-1zM15 7h1v1h-1zM16 7h1v1h-1zM18 7h1v1h-1zM0 8h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM9 8h1v1h-1zM10 8h1v1h-1zM16 8h1v1h-1zM17 8h1v1h-1zM21 8h1v1h-1zM24 8h1v1h-1zM26 8h1v1h-1zM27 8h1v1h-1zM28 8h1v1h-1zM4 9h1v1h-1zM7 9h1v1h-1zM8 9h1v1h-1zM11 9h1v1h-1zM13 9h1v1h-1zM14 9h1v1h-1zM15 9h1v1h-1zM16 9h1v1h-1zM18 9h1v1h-1zM19 9h1v1h-1zM20 9h1v1h-1zM24 9h1v1h-1zM26 9h1v1h-1zM27 9h1v1h-1zM1 10h1v1h-1zM2 10h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM9 10h1v1h-1zM11 10h1v1h-1zM13 10h1v1h-1zM15 10h1v1h-1zM16 10h1v1h-1zM17 10h1v1h-1zM18 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM0 11h1v1h-1zM4 11h1v1h-1zM7 11h1v1h-1zM8 11h1v1h-1zM14 11h1v1h-1zM17 11h1v1h-1zM20 11h1v1h-1zM21 11h1v1h-1zM22 11h1v1h-1zM24 11h1v1h-1zM25 11h1v1h-1zM28 11h1v1h-1zM0 12h1v1h-1zM3 12h1v1h-1zM5 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM9 12h1v1h-1zM10 12h1v1h-1zM11 12h1v1h-1zM12 12h1v1h-1zM13 12h1v1h-1zM14 12h1v1h-1zM16 12h1v1h-1zM19 12h1v1h-1zM20 12h1v1h-1zM22 12h1v1h-1zM23 12h1v1h-1zM28 12h1v1h-1zM0 13h1v1h-1zM3 13h1v1h-1zM4 13h1v1h-1zM8 13h1v1h-1zM11 13h1v1h-1zM12 13h1v1h-1zM14 13h1v1h-1zM15 13h1v1h-1zM16 13h1v1h-1zM18 13h1v1h-1zM22 13h1v1h-1zM23 13h1v1h-1zM24 13h1v1h-1zM25 13h1v1h-1zM26 13h1v1h-1zM27 13h1v1h-1zM28 13h1v1h-1zM0 14h1v1h-1zM2 14h1v1h-1zM5 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM11 14h1v1h-1zM12 14h1v1h-1zM14 14h1v1h-1zM15 14h1v1h-1zM17 14h1v1h-1zM18 14h1v1h-1zM19 14h1v1h-1zM21 14h1v1h-1zM22 14h1v1h-1zM23 14h1v1h-1zM24 14h1v1h-1zM26 14h1v1h-1zM28 14h1v1h-1zM1 15h1v1h-1zM4 15h1v1h-1zM10 15h1v1h-1zM12 15h1v1h-1zM13 15h1v1h-1zM14 15h1v1h-1zM15 15h1v1h-1zM18 15h1v1h-1zM21 15h1v1h-1zM23 15h1v1h-1zM26 15h1v1h-1zM28 15h1v1h-1zM0 16h1v1h-1zM1 16h1v1h-1zM2 16h1v1h-1zM4 16h1v1h-1zM5 16h1v1h-1zM6 16h1v1h-1zM8 16h1v1h-1zM10 16h1v1h-1zM18 16h1v1h-1zM19 16h1v1h-1zM20 16h1v1h-1zM23 16h1v1h-1zM25 16h1v1h-1zM0 17h1v1h-1zM1 17h1v1h-1zM7 17h1v1h-1zM8 17h1v1h-1zM11 17h1v1h-1zM12 17h1v1h-1zM15 17h1v1h-1zM18 17h1v1h-1zM19 17h1v1h-1zM20 17h1v1h-1zM24 17h1v1h-1zM26 17h1v1h-1zM27 17h1v1h-1zM0 18h1v1h-1zM1 18h1v1h-1zM2 18h1v1h-1zM4 18h1v1h-1zM6 18h1v1h-1zM8 18h1v1h-1zM11 18h1v1h-1zM12 18h1v1h-1zM13 18h1v1h-1zM14 18h1v1h-1zM15 18h1v1h-1zM17 18h1v1h-1zM19 18h1v1h-1zM21 18h1v1h-1zM22 18h1v1h-1zM24 18h1v1h-1zM25 18h1v1h-1zM28 18h1v1h-1zM0 19h1v1h-1zM1 19h1v1h-1zM2 19h1v1h-1zM3 19h1v1h-1zM5 19h1v1h-1zM7 19h1v1h-1zM8 19h1v1h-1zM10 19h1v1h-1zM11 19h1v1h-1zM12 19h1v1h-1zM13 19h1v1h-1zM15 19h1v1h-1zM19 19h1v1h-1zM21 19h1v1h-1zM25 19h1v1h-1zM26 19h1v1h-1zM0 20h1v1h-1zM1 20h1v1h-1zM3 20h1v1h-1zM4 20h1v1h-1zM5 20h1v1h-1zM6 20h1v1h-1zM7 20h1v1h-1zM8 20h1v1h-1zM9 20h1v1h-1zM10 20h1v1h-1zM11 20h1v1h-1zM13 20h1v1h-1zM15 20h1v1h-1zM16 20h1v1h-1zM17 20h1v1h-1zM19 20h1v1h-1zM20 20h1v1h-1zM21 20h1v1h-1zM22 20h1v1h-1zM23 20h1v1h-1zM24 20h1v1h-1zM25 20h1v1h-1zM26 20h1v1h-1zM27 20h1v1h-1zM8 21h1v1h-1zM9 21h1v1h-1zM13 21h1v1h-1zM15 21h1v1h-1zM19 21h1v1h-1zM20 21h1v1h-1zM24 21h1v1h-1zM25 21h1v1h-1zM0 22h1v1h-1zM1 22h1v1h-1zM2 22h1v1h-1zM3 22h1v1h-1zM4 22h1v1h-1zM5 22h1v1h-1zM6 22h1v1h-1zM8 22h1v1h-1zM9 22h1v1h-1zM11 22h1v1h-1zM12 22h1v1h-1zM13 22h1v1h-1zM15 22h1v1h-1zM18 22h1v1h-1zM19 22h1v1h-1zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM25 22h1v1h-1zM0 23h1v1h-1zM6 23h1v1h-1zM8 23h1v1h-1zM9 23h1v1h-1zM12 23h1v1h-1zM13 23h1v1h-1zM15 23h1v1h-1zM17 23h1v1h-1zM19 23h1v1h-1zM20 23h1v1h-1zM24 23h1v1h-1zM27 23h1v1h-1zM0 24h1v1h-1zM2 24h1v1h-1zM3 24h1v1h-1zM4 24h1v1h-1zM6 24h1v1h-1zM8 24h1v1h-1zM9 24h1v1h-1zM10 24h1v1h-1zM12 24h1v1h-1zM13 24h1v1h-1zM16 24h1v1h-1zM19 24h1v1h-1zM20 24h1v1h-1zM21 24h1v1h-1zM22 24h1v1h-1zM23 24h1v1h-1zM24 24h1v1h-1zM25 24h1v1h-1zM28 24h1v1h-1zM0 25h1v1h-1zM2 25h1v1h-1zM3 25h1v1h-1zM4 25h1v1h-1zM6 25h1v1h-1zM8 25h1v1h-1zM10 25h1v1h-1zM11 25h1v1h-1zM13 25h1v1h-1zM14 25h1v1h-1zM15 25h1v1h-1zM18 25h1v1h-1zM21 25h1v1h-1zM28 25h1v1h-1zM0 26h1v1h-1zM2 26h1v1h-1zM3 26h1v1h-1zM4 26h1v1h-1zM6 26h1v1h-1zM11 26h1v1h-1zM14 26h1v1h-1zM15 26h1v1h-1zM19 26h1v1h-1zM23 26h1v1h-1zM24 26h1v1h-1zM26 26h1v1h-1zM27 26h1v1h-1zM28 26h1v1h-1zM0 27h1v1h-1zM6 27h1v1h-1zM9 27h1v1h-1zM11 27h1v1h-1zM13 27h1v1h-1zM14 27h1v1h-1zM18 27h1v1h-1zM19 27h1v1h-1zM22 27h1v1h-1zM24 27h1v1h-1zM25 27h1v1h-1zM26 27h1v1h-1zM28 27h1v1h-1zM0 28h1v1h-1zM1 28h1v1h-1zM2 28h1v1h-1zM3 28h1v1h-1zM4 28h1v1h-1zM5 28h1v1h-1zM6 28h1v1h-1zM8 28h1v1h-1zM10 28h1v1h-1zM11 28h1v1h-1zM15 28h1v1h-1zM16 28h1v1h-1zM19 28h1v1h-1zM20 28h1v1h-1zM21 28h1v1h-1zM24 28h1v1h-1zM25 28h1v1h-1z"/></svg></div>
+    <div><h3>Break a seal</h3><p>time-capsule.ailab-sdu.com/app</p><p>Your one-minute capsule is ready.</p></div>
+  </div>
+  <div class="big-env" aria-hidden="true">
+    <div class="back"></div>
+    <div class="letter-sheet"><p class="dear letter">Dear teachers, dear client,</p><strong>Thank you.</strong><p class="sig letter">Questions are welcome.</p></div>
+    <div class="front"></div>
+    <div class="flap"></div>
+    <div class="wax">TC</div>
+  </div>
+</section>
+
+</main>
+</div>
+
+<!-- Presenter UI: outside the 16:9 stage -->
+<nav class="deck-controls" aria-label="Slide navigation">
+  <button id="prevBtn" aria-label="Previous slide">‹</button>
+  <output id="pageOut">1 / 22</output>
+  <button id="nextBtn" aria-label="Next slide">›</button>
+  <button id="notesBtn" aria-label="Toggle speaker notes (N)">N</button>
+</nav>
+<aside class="notes-panel" id="notesPanel" aria-live="polite"><h4 id="notesTitle">Notes</h4><div id="notesText"></div></aside>
+<div class="edit-hotzone" aria-hidden="true"></div>
+<button class="edit-toggle" id="editToggle" title="Edit mode (E)">Edit</button>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ===========================================
+   JOURNEY DATA
+   Counters per milestone, counted from Git (see README):
+   tests = pytest --collect-only, endpoints = route decorators,
+   tables = __tablename__, lines = .py/.js/.html/.css lines.
+   =========================================== */
+const STAGES = [
+  { pm: '3 NOV',   label: '3 Nov',   layer: 'Browser pages',      sub: 'HTML, CSS, JS, localStorage',      c: [0, 0, 0, 1866] },
+  { pm: '10 NOV',  label: '10 Nov',  layer: 'FastAPI services',   sub: 'routers, schemas, in-memory store', c: [18, 10, 0, 2699] },
+  { pm: '11 NOV',  label: '11 Nov',  layer: 'Connected front end', sub: 'API client, iTunes, demo',       c: [26, 12, 0, 3199] },
+  { pm: '17 NOV',  label: '17 Nov',  layer: 'PostgreSQL',         sub: 'SQLAlchemy 2, Alembic, notes',      c: [30, 15, 3, 3647] },
+  { pm: '18 NOV',  label: '18 Nov',  layer: 'Looking back',       sub: 'predictions, reflections, archive', c: [30, 15, 3, 3776] },
+  { pm: '22 NOV',  label: '22 Nov',  layer: 'Accounts',           sub: 'JWT, bcrypt, roles, ownership',     c: [59, 18, 4, 4477] },
+  { pm: '1–2 DEC', label: '1–2 Dec', layer: 'Social airmail',     sub: 'friends, media, Google, Docker',    c: [130, 45, 11, 7938] },
+];
+const COUNTER_LABELS = ['tests', 'endpoints', 'tables', 'lines'];
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt = (n) => Math.round(n).toLocaleString('en-US');
+
+/* Postmark SVG used on each stage slide */
+function postmark(top, id) {
+  return `<svg class="postmark stage-pm" viewBox="0 0 230 230" fill="none" stroke="currentColor" aria-hidden="true">
+    <defs><path id="pm${id}" d="M115 115 m-80 0 a80 80 0 1 1 160 0 a80 80 0 1 1 -160 0"/></defs>
+    <g class="ring"><circle cx="115" cy="115" r="106" stroke-width="5"/><circle cx="115" cy="115" r="58" stroke-width="3"/>
+    <text font-family="Big Shoulders Display" font-weight="800" font-size="25" fill="currentColor" stroke="none" letter-spacing="3"><textPath href="#pm${id}">TIME CAPSULE ✦ STAGE ${id} OF 7 ✦ </textPath></text>
+    <text x="115" y="${top.length > 6 ? 118 : 122}" text-anchor="middle" font-family="Big Shoulders Display" font-weight="900" font-size="${top.length > 6 ? 30 : 38}" fill="currentColor" stroke="none">${top}</text>
+    <text x="115" y="150" text-anchor="middle" font-family="Big Shoulders Display" font-weight="800" font-size="26" fill="currentColor" stroke="none">2026</text></g></svg>`;
+}
+
+/* Route across the top of each stage slide: the timeline that builds */
+function route(k) {
+  const W = 1620, pad = 30, step = (W - pad * 2) / (STAGES.length - 1);
+  const x = (i) => pad + i * step;
+  let s = `<svg class="journey-route" viewBox="0 0 ${W} 110" aria-hidden="true">`;
+  s += `<path d="M${x(0)} 30 H${x(6)}" stroke="rgba(163,173,196,.28)" stroke-width="3" stroke-dasharray="4 12" fill="none"/>`;
+  if (k > 1) s += `<path d="M${x(0)} 30 H${x(k - 2)}" stroke="var(--blue-lift)" stroke-width="4" fill="none"/>`;
+  if (k > 1) s += `<path class="draw" style="--d:.15s;--dur:.9s" d="M${x(k - 2)} 30 H${x(k - 1)}" stroke="var(--red-lift)" stroke-width="4" fill="none"/>`;
+  STAGES.forEach((st, i) => {
+    const on = i < k, cur = i === k - 1;
+    s += `<circle cx="${x(i)}" cy="30" r="${cur ? 13 : 9}" fill="${cur ? 'var(--red-lift)' : on ? 'var(--blue-lift)' : 'var(--night)'}" stroke="${on ? 'none' : 'rgba(163,173,196,.5)'}" stroke-width="3"/>`;
+    if (cur) s += `<circle cx="${x(i)}" cy="30" r="22" fill="none" stroke="var(--red-lift)" stroke-width="2" opacity=".6"/>`;
+    s += `<text x="${x(i)}" y="86" text-anchor="middle" class="${on ? 'on' : ''}">${st.label}</text>`;
+  });
+  return s + '</svg>';
+}
+
+/* The layer stack that grows one stage at a time */
+function stack(k) {
+  return STAGES.map((st, i) => {
+    if (i < k - 1) return `<div class="layer done"><div><div class="ln">${st.layer}</div><div class="ls">${st.sub}</div></div><span class="ld">${st.label}</span></div>`;
+    if (i === k - 1) return `<div class="layer now"><div><div class="ln">${st.layer}</div><div class="ls">${st.sub}</div></div><span class="ld">${st.label}</span></div>`;
+    return `<div class="layer ghost"></div>`;
+  }).join('');
+}
+
+function counters(k) {
+  const now = STAGES[k - 1].c, prev = k > 1 ? STAGES[k - 2].c : [0, 0, 0, 0];
+  return `<div class="counters r" style="--d:.8s">` + now.map((v, i) =>
+    `<div><span class="count" data-from="${prev[i]}" data-to="${v}">${fmt(v)}</span><span>${COUNTER_LABELS[i]}</span></div>`).join('') + '</div>';
+}
+
+function buildStages() {
+  document.querySelectorAll('.s-stage').forEach((sl) => {
+    const k = +sl.dataset.stage;
+    sl.querySelector('[data-route]').outerHTML = route(k);
+    sl.querySelector('[data-pm]').outerHTML = postmark(STAGES[k - 1].pm, k);
+    sl.querySelector('[data-ctr]').outerHTML = counters(k);
+    sl.querySelector('[data-stack]').outerHTML = `<div class="stack">${stack(k)}</div>`;
+  });
+}
+
+/* Mini bar charts on the growth slide (single series, no legend; hover shows values) */
+function buildBars() {
+  const dates = STAGES.map((s) => s.label);
+  document.querySelectorAll('.bars[data-series]').forEach((b) => {
+    const vals = b.dataset.series.split(',').map(Number), max = Math.max(...vals);
+    b.innerHTML = vals.map((v, i) => `<i style="--h:${(v / max) * 100}%" title="${dates[i]}: ${fmt(v)} ${b.dataset.unit}"></i>`).join('');
+  });
+}
+
+/* Screenshot slots: show the CSS placeholder when img/<name>.png is missing */
+function wireShots() {
+  document.querySelectorAll('.shot img').forEach((img) => {
+    const slot = img.closest('.shot');
+    const set = () => slot.classList.toggle('missing', !(img.complete && img.naturalWidth > 0));
+    if (img.complete) set();
+    img.addEventListener('load', set);
+    img.addEventListener('error', set);
+  });
+}
+
+/* ===========================================
+   SLIDE PRESENTATION CONTROLLER
+   Keys: arrows, Space, PageUp/Down, Home/End, N notes, E edit, F fullscreen.
+   Also click (left quarter = back), mouse wheel and touch swipe.
+   =========================================== */
+class SlidePresentation {
+  constructor() {
+    this.slides = [...document.querySelectorAll('.slide')];
+    this.stage = document.getElementById('deckStage');
+    this.current = 0;
+    this.lastWheel = 0;
+    this.addChrome();
+    this.measureStrokes();
+    this.setupStageScale();
+    this.setupKeyboardNav();
+    this.setupPointerNav();
+    this.setupTouchNav();
+    const fromHash = parseInt(location.hash.slice(1), 10);
+    this.showSlide(Number.isFinite(fromHash) ? fromHash - 1 : 0);
+    window.addEventListener('hashchange', () => {
+      const n = parseInt(location.hash.slice(1), 10);
+      if (Number.isFinite(n) && n - 1 !== this.current) this.showSlide(n - 1);
+    });
+  }
+
+  /* Page numbers and the small brand mark, inside every slide except title and close */
+  addChrome() {
+    const total = this.slides.length;
+    this.slides.forEach((sl, i) => {
+      if (i === 0 || i === total - 1 || sl.querySelector('.chrome')) return;
+      const c = document.createElement('div');
+      c.className = 'chrome';
+      c.innerHTML = `<span class="mini"><i></i>Time Capsule</span><span class="pg">${String(i + 1).padStart(2, '0')}</span>`;
+      sl.appendChild(c);
+    });
+  }
+
+  /* Give every .draw path its real length so stroke animations are exact */
+  measureStrokes() {
+    document.querySelectorAll('.draw, .packet').forEach((p) => {
+      try { p.style.setProperty('--len', Math.ceil(p.getTotalLength()) + 'px'); } catch (e) { /* not a geometry element */ }
+    });
+  }
+
+  setupStageScale() {
+    const scale = () => {
+      const f = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+      const x = (window.innerWidth - 1920 * f) / 2, y = (window.innerHeight - 1080 * f) / 2;
+      this.stage.style.transform = `translate(${x}px, ${y}px) scale(${f})`;
+    };
+    scale();
+    window.addEventListener('resize', scale);
+  }
+
+  setupKeyboardNav() {
+    document.addEventListener('keydown', (e) => {
+      if (e.target.isContentEditable || e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.key;
+      if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(k)) { e.preventDefault(); this.next(); }
+      else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); this.prev(); }
+      else if (k === 'Home') this.showSlide(0);
+      else if (k === 'End') this.showSlide(this.slides.length - 1);
+      else if (k === 'n' || k === 'N') notes.toggle();
+      else if (k === 'f' || k === 'F') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); }
+    });
+    document.getElementById('prevBtn').addEventListener('click', () => this.prev());
+    document.getElementById('nextBtn').addEventListener('click', () => this.next());
+    document.getElementById('notesBtn').addEventListener('click', () => notes.toggle());
+  }
+
+  setupPointerNav() {
+    document.querySelector('.deck-viewport').addEventListener('click', (e) => {
+      if (editor.isActive || e.target.closest('a, button, [contenteditable="true"]')) return;
+      if (window.getSelection && String(window.getSelection())) return;
+      e.clientX < window.innerWidth * 0.25 ? this.prev() : this.next();
+    });
+    window.addEventListener('wheel', (e) => {
+      if (editor.isActive || Math.abs(e.deltaY) < 25) return;
+      const now = Date.now();
+      if (now - this.lastWheel < 800) return;
+      this.lastWheel = now;
+      e.deltaY > 0 ? this.next() : this.prev();
+    }, { passive: true });
+  }
+
+  setupTouchNav() {
+    let sx = 0, sy = 0;
+    document.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+    document.addEventListener('touchend', (e) => {
+      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) dx < 0 ? this.next() : this.prev();
+    }, { passive: true });
+  }
+
+  next() { this.showSlide(this.current + 1); }
+  prev() { this.showSlide(this.current - 1); }
+
+  showSlide(index) {
+    this.current = Math.max(0, Math.min(index, this.slides.length - 1));
+    this.slides.forEach((sl, i) => {
+      const on = i === this.current;
+      sl.classList.toggle('active', on);
+      sl.classList.toggle('visible', on);
+      sl.setAttribute('aria-hidden', on ? 'false' : 'true');
+    });
+    const n = this.current + 1, total = this.slides.length;
+    document.getElementById('progressBar').style.width = `${(n / total) * 100}%`;
+    document.getElementById('pageOut').textContent = `${n} / ${total}`;
+    if (location.hash !== `#${n}`) history.replaceState(null, '', `#${n}`);
+    this.tickCounters(this.slides[this.current]);
+    notes.render(this.slides[this.current], n, total);
+  }
+
+  /* Counter tick-up: from data-from (default 0) to data-to */
+  tickCounters(slide) {
+    slide.querySelectorAll('.count[data-to]').forEach((el) => {
+      const to = +el.dataset.to, from = +(el.dataset.from || 0);
+      if (reduceMotion || from === to) { el.textContent = fmt(to); return; }
+      const t0 = performance.now() + 500, dur = 1300;
+      el.textContent = fmt(from);
+      const step = (t) => {
+        const p = Math.min(1, Math.max(0, (t - t0) / dur));
+        el.textContent = fmt(from + (to - from) * (1 - Math.pow(1 - p, 3)));
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  }
+}
+
+/* ===========================================
+   SPEAKER NOTES
+   Source of truth: the <!-- NOTES: ... --> comment inside each slide.
+   Toggle the overlay with N.
+   =========================================== */
+const notes = {
+  panel: document.getElementById('notesPanel'),
+  open: false,
+  textOf(slide) {
+    for (const node of slide.childNodes) {
+      if (node.nodeType === Node.COMMENT_NODE && node.nodeValue.trim().startsWith('NOTES:')) return node.nodeValue.trim().slice(6).trim();
+    }
+    return 'No notes for this slide.';
+  },
+  render(slide, n, total) {
+    document.getElementById('notesTitle').textContent = `${n} / ${total}  ${slide.dataset.title || ''}`;
+    document.getElementById('notesText').textContent = this.textOf(slide);
+  },
+  toggle() { this.open = !this.open; this.panel.classList.toggle('open', this.open); },
+};
+
+/* ===========================================
+   INLINE EDITING
+   Hover the top-left corner or press E. Edits autosave to
+   localStorage; Ctrl+S downloads the edited HTML file.
+   =========================================== */
+const EDIT_SELECTOR = '.slide h1, .slide h2, .slide h3, .slide p, .slide li, .slide .txt, .slide .lbl, .slide .cap b';
+const STORE_KEY = 'tc-defense-edits-v1';
+function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1600); }
+const editor = {
+  isActive: false,
+  els() { return [...document.querySelectorAll(EDIT_SELECTOR)]; },
+  load() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { saved = null; }
+    if (!saved) return;
+    const els = this.els();
+    Object.entries(saved).forEach(([i, html]) => { if (els[i]) els[i].innerHTML = html; });
+  },
+  save() {
+    const out = {};
+    this.els().forEach((el, i) => { if (el.dataset.orig !== undefined && el.innerHTML !== el.dataset.orig) out[i] = el.innerHTML; });
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(out)); } catch (e) { /* storage unavailable */ }
+  },
+  toggleEditMode() {
+    this.isActive = !this.isActive;
+    document.body.classList.toggle('editing', this.isActive);
+    document.getElementById('editToggle').classList.toggle('active', this.isActive);
+    document.getElementById('editToggle').textContent = this.isActive ? 'Done' : 'Edit';
+    this.els().forEach((el) => {
+      if (this.isActive) { if (el.dataset.orig === undefined) el.dataset.orig = el.innerHTML; el.setAttribute('contenteditable', 'true'); }
+      else el.removeAttribute('contenteditable');
+    });
+    if (!this.isActive) this.save();
+    toast(this.isActive ? 'Edit mode: click any text' : 'Edits saved in this browser');
+  },
+  download() {
+    this.save();
+    const clone = document.documentElement.cloneNode(true);
+    clone.querySelectorAll('[contenteditable]').forEach((el) => el.removeAttribute('contenteditable'));
+    clone.querySelectorAll('[data-orig]').forEach((el) => el.removeAttribute('data-orig'));
+    clone.querySelector('body').classList.remove('editing');
+    clone.querySelectorAll('.slide').forEach((s, i) => { s.classList.toggle('active', i === 0); s.classList.toggle('visible', i === 0); });
+    const blob = new Blob(['<!DOCTYPE html>\n' + clone.outerHTML], { type: 'text/html' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'defense.html'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast('Saved a copy as defense.html');
+  },
+};
+(function setupEditUI() {
+  const hotzone = document.querySelector('.edit-hotzone'), btn = document.getElementById('editToggle');
+  let hideTimeout = null;
+  const hideSoon = () => { hideTimeout = setTimeout(() => { if (!editor.isActive) btn.classList.remove('show'); }, 400); };
+  hotzone.addEventListener('mouseenter', () => { clearTimeout(hideTimeout); btn.classList.add('show'); });
+  hotzone.addEventListener('mouseleave', hideSoon);
+  btn.addEventListener('mouseenter', () => clearTimeout(hideTimeout));
+  btn.addEventListener('mouseleave', hideSoon);
+  hotzone.addEventListener('click', (e) => { e.stopPropagation(); editor.toggleEditMode(); });
+  btn.addEventListener('click', (e) => { e.stopPropagation(); editor.toggleEditMode(); });
+  document.addEventListener('keydown', (e) => {
+    if ((e.key === 'e' || e.key === 'E') && !e.target.isContentEditable && !e.ctrlKey && !e.metaKey) editor.toggleEditMode();
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); editor.download(); }
+    if (e.key === 'Escape' && editor.isActive) editor.toggleEditMode();
+  });
+  document.addEventListener('input', (e) => { if (e.target.isContentEditable) editor.save(); });
+})();
+
+/* ===========================================
+   BOOT
+   =========================================== */
+buildStages();
+buildBars();
+wireShots();
+editor.load();
+const deck = new SlidePresentation();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => deck.measureStrokes());
+</script>
+</body>
+</html>
