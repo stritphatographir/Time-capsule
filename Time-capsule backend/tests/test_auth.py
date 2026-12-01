@@ -145,7 +145,7 @@ def test_protected_endpoints_require_token(anon):
 
 def test_public_endpoints_stay_open(anon):
     assert anon.get("/healthz").status_code == 200
-    assert anon.get("/").status_code == 200
+    assert anon.get("/", follow_redirects=False).status_code == 307
     assert anon.post("/auth/login", json={"login": "x", "password": "y"}).status_code == 401  # не 403 и не 404
 
 
@@ -224,12 +224,11 @@ def test_missing_capsule_is_404_not_403(client):
     assert client.delete("/capsules/999").status_code == 404
 
 
-def test_any_logged_in_user_can_add_note_to_foreign_capsule(client, make_client):
+def test_stranger_cannot_add_note_to_foreign_capsule(client, make_client):
     capsule_id = make_capsule(client)
     bob = make_client("bob")
     response = bob.post(f"/capsules/{capsule_id}/notes", json={"signature": "Bob", "text": "Hi!"})
-    assert response.status_code == 201 and response.json() == {"noteCount": 1}
-    # А прочитать капсулу Боб по-прежнему не может.
+    assert response.status_code == 404
     assert bob.get(f"/capsules/{capsule_id}").status_code == 404
 
 

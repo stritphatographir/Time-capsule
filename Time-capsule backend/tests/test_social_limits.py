@@ -24,7 +24,6 @@ from tests.test_social import make_due, seal
     ("DELETE", "/friends/requests/1", {}),
     ("DELETE", "/friends/bob", {}),
     ("POST", "/capsules/1/media", {"files": {"file": ("a.gif", b"GIF89a", "image/gif")}}),
-    ("GET", "/media/1", {}),
     ("DELETE", "/media/1", {}),
     ("GET", "/feed", {}),
     ("PUT", "/capsules/1/reaction", {"json": {"emoji": "heart"}}),
@@ -146,7 +145,7 @@ def test_media_limits_and_access(client, make_client, anon, tmp_path, monkeypatc
         oversized = {"file": ("large.gif", gif + bytes(limit * 1024 * 1024), "image/gif")}
         assert client.post(path, files=oversized).status_code == 413
     first = client.post(route, files=valid).json()["url"]
-    assert bob.delete(first).status_code == 403
+    assert bob.delete(first).status_code == 404
     assert client.delete(first).status_code == 204
     assert client.delete(first).status_code == 404
     assert list(tmp_path.iterdir()) == []

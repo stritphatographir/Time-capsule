@@ -34,11 +34,11 @@ def list_friends(db, user):
     return db.scalars(select(User).where(User.id.in_(friend_ids(user.id))).order_by(User.username)).all()
 
 
-def request_data(db, row):
+def request_data(row, sender, receiver):
     return {
         "id": row.id,
-        "from_user": db.get(User, row.sender_id),
-        "to_user": db.get(User, row.receiver_id),
+        "from_user": sender,
+        "to_user": receiver,
         "created_at": row.created_at,
     }
 
@@ -47,10 +47,14 @@ def list_requests(db, user):
     rows = db.scalars(select(Friendship).where(
         or_(Friendship.low_id == user.id, Friendship.high_id == user.id),
         Friendship.accepted_at.is_(None),
-    ).order_by(Friendship.id.desc()))
+    ).order_by(Friendship.id.desc()).limit(100)).all()
     result = {"incoming": [], "outgoing": []}
-    for row in rows:
-        result["outgoing" if row.sender_id == user.id else "incoming"].append(request_data(db, row))
+    if rows:
+        ids = {user_id for row in rows for user_id in (row.sender_id, row.receiver_id)}
+        users = {person.id: person for person in db.scalars(select(User).where(User.id.in_(ids)))}
+        for row in rows:
+            direction = "outgoing" if row.sender_id == user.id else "incoming"
+            result[direction].append(request_data(row, users[row.sender_id], users[row.receiver_id]))
     return result
 
 
@@ -79,7 +83,7 @@ def send_request(db, user, username):
         if row.accepted_at or row.sender_id == user.id:
             raise ConflictError("A friendship or outgoing request already exists.")
         _accept(db, row, user)
-    data = request_data(db, row)
+    data = request_data(row, db.get(User, row.sender_id), db.get(User, row.receiver_id))
     db.commit()
     return data
 

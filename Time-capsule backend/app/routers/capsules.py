@@ -79,11 +79,11 @@ def reflect(db: DB, user: CurrentUser, capsule_id: CapsuleId, payload: Reflectio
              responses={401: NOT_FOUND[401], 404: NOT_FOUND[404],
                         409: {"model": ErrorResponse, "description": "Deadline passed or capsule full"}})
 def add_note(db: DB, user: CurrentUser, capsule_id: CapsuleId, payload: SignedNote):
-    """Any logged-in user can tuck a note into a sealed capsule (group capsules).
+    """The owner, contributors and admins can tuck notes into a sealed capsule.
 
     Only the count is visible until the seal is broken. Each capsule holds up to 20 notes.
     """
-    return capsule_service.add_note(db, capsule_id, payload)
+    return capsule_service.add_note(db, capsule_id, payload, user)
 
 
 @router.get("/{capsule_id}", response_model=CapsuleDetail, summary="Get a capsule", responses=NOT_FOUND)

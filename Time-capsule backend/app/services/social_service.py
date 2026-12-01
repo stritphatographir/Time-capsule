@@ -1,7 +1,8 @@
 from sqlalchemy import and_, func, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import contains_eager, selectinload
 
-from app.exceptions import CapsuleLockedError, NotFoundError, PermissionDeniedError
+from app.exceptions import CapsuleLockedError, CapsuleNotFoundError, NotFoundError, PermissionDeniedError
 from app.models import Activity, Capsule, Comment, Notification, Reaction, User
 from app.services import capsule_service, friend_service
 from app.services.social_common import friend_ids, notify, utcnow
@@ -21,14 +22,14 @@ def profile(db, viewer, username):
     sealed_count, opened_count = db.execute(select(
         func.count().filter(~opened), func.count().filter(opened),
     ).where(*available)).one()
-    cards = db.scalars(select(Capsule).where(*available, opened).order_by(
+    cards = db.scalars(select(Capsule).options(*capsule_service.CARD_LOADERS).where(*available, opened).order_by(
         Capsule.opened_at.desc(), Capsule.id.desc(),
-    ))
+    ).limit(50)).all()
     now = utcnow()
     return {
         "user": target, "friendship": friend_service.friendship_status(db, viewer, target),
         "stats": {"sealed": sealed_count, "opened": opened_count},
-        "capsules": [capsule_service.capsule_card(db, row, now, viewer) for row in cards],
+        "capsules": list(capsule_service.capsule_cards(db, cards, now, viewer).values()),
     }
 
 
@@ -37,31 +38,44 @@ def feed(db, user, before, limit):
     sealed_visible = or_(Capsule.owner_id == user.id, and_(
         Capsule.visibility.in_(("friends", "public")), Capsule.owner_id.in_(friends),
     ))
-    query = select(Activity).outerjoin(Capsule, Activity.capsule_id == Capsule.id).where(
-        or_(Activity.actor_id == user.id, Activity.actor_id.in_(friends)),
-        or_(
-            Activity.type == "friends",
-            and_(Activity.type == "sealed", sealed_visible),
-            and_(Activity.type == "opened", capsule_service.visible_capsules(user)),
+    actor_visible = or_(Activity.actor_id == user.id, Activity.actor_id.in_(friends))
+    audience = or_(
+        and_(Activity.type == "friends", or_(
+            actor_visible, Activity.friend_id == user.id, Activity.friend_id.in_(friends),
+        )),
+        and_(Activity.type == "sealed", actor_visible, Capsule.opened_at.is_(None), sealed_visible),
+        and_(
+            Activity.type == "opened",
+            or_(actor_visible, Capsule.owner_id == user.id),
+            capsule_service.visible_capsules(user),
         ),
     )
+    query = select(Activity).outerjoin(Capsule, Activity.capsule_id == Capsule.id).where(audience)
     if before is not None:
-        cursor = db.get(Activity, before)
+        cursor = db.execute(query.with_only_columns(Activity.created_at, Activity.id).where(
+            Activity.id == before,
+        )).one_or_none()
         if cursor is None:
             return {"items": [], "next_before": None}
         query = query.where(or_(
             Activity.created_at < cursor.created_at,
             and_(Activity.created_at == cursor.created_at, Activity.id < cursor.id),
         ))
-    activities = db.scalars(query.order_by(Activity.created_at.desc(), Activity.id.desc()).limit(limit + 1)).all()
-    now = utcnow()
+    activities = db.scalars(query.options(
+        selectinload(Activity.actor),
+        selectinload(Activity.friend),
+        # Use the same capsule snapshot for visibility and serialization.
+        contains_eager(Activity.capsule).options(*capsule_service.CARD_LOADERS),
+    ).order_by(Activity.created_at.desc(), Activity.id.desc()).limit(limit + 1)).all()
+    page = activities[:limit]
+    cards = capsule_service.capsule_cards(
+        db, (activity.capsule for activity in page if activity.capsule is not None), utcnow(), user,
+    )
     items = []
-    for activity in activities[:limit]:
+    for activity in page:
         item = {"id": activity.id, "type": activity.type, "actor": activity.actor, "created_at": activity.created_at}
-        if activity.capsule is not None:
-            item["capsule"] = capsule_service.capsule_card(
-                db, activity.capsule, now, user, sealed_event=activity.type == "sealed",
-            )
+        if activity.capsule_id in cards:
+            item["capsule"] = cards[activity.capsule_id]
         if activity.friend is not None:
             item["friend"] = activity.friend
         items.append(item)
@@ -94,9 +108,12 @@ def change_reaction(db, user, capsule_id, emoji):
     return result
 
 
-def list_comments(db, user, capsule_id):
+def list_comments(db, user, capsule_id, limit, before):
     require_opened(db, capsule_id, user)
-    return db.scalars(select(Comment).where(Comment.capsule_id == capsule_id).order_by(Comment.id)).all()
+    query = select(Comment).options(selectinload(Comment.author)).where(Comment.capsule_id == capsule_id)
+    if before is not None:
+        query = query.where(Comment.id < before)
+    return db.scalars(query.order_by(Comment.id.desc()).limit(limit)).all()
 
 
 def add_comment(db, user, capsule_id, text):
@@ -114,12 +131,14 @@ def delete_comment(db, user, comment_id):
     comment = db.get(Comment, comment_id)
     if comment is None:
         raise NotFoundError("Comment not found.")
-    row = capsule_service.get_record(db, comment.capsule_id, lock=True)
+    try:
+        row = capsule_service.get_visible(db, comment.capsule_id, user, lock=True)
+    except CapsuleNotFoundError:
+        raise NotFoundError("Comment not found.") from None
     comment = db.get(Comment, comment_id, populate_existing=True)
     if comment is None:
         raise NotFoundError("Comment not found.")
     if user.role != "admin" and user.id not in (row.owner_id, comment.author_id):
-        capsule_service.get_visible(db, row.id, user)
         raise PermissionDeniedError("You cannot delete this comment.")
     db.delete(comment)
     db.commit()

@@ -93,7 +93,8 @@ def test_sealed_content_across_reads(friends, anon, make_client, tmp_path, monke
     assert eve.get(media_url).content.startswith(b"GIF89a")
     activity = {item["type"]: item for item in alice.get("/feed").json()["items"]}
     assert activity["opened"]["capsule"]["message"] == "secret-message"
-    assert activity["sealed"]["capsule"]["message"] is None
+    assert activity["opened"]["capsule"]["status"] == "opened"
+    assert "sealed" not in activity
     assert bob.get("/users/alice").json()["capsules"][0]["message"] == "secret-message"
     assert bob.delete(media_url).status_code == 409
     assert bob.post("/notifications/read-all").status_code == 204
