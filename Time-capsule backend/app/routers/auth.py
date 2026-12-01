@@ -1,10 +1,12 @@
-from fastapi import APIRouter, status
+from typing import Annotated
+
+from fastapi import APIRouter, File, UploadFile, status
 
 from app.auth import CurrentUser
 from app.database import DB
 from app.schemas.errors import ErrorResponse
-from app.schemas.user import TokenOut, UserLogin, UserOut, UserRegister
-from app.services import auth_service
+from app.schemas.user import ProfileUpdate, TokenOut, UserLogin, UserOut, UserRegister
+from app.services import auth_service, media_service
 
 router = APIRouter(
     prefix="/auth",
@@ -31,7 +33,8 @@ def register(db: DB, payload: UserRegister):
     responses={401: {"model": ErrorResponse, "description": "Incorrect login or password"}},
 )
 def login(db: DB, payload: UserLogin):
-    return TokenOut(access_token=auth_service.login_user(db, payload))
+    token, user = auth_service.login_user(db, payload)
+    return {"access_token": token, "user": user}
 
 
 @router.get(
@@ -42,3 +45,13 @@ def login(db: DB, payload: UserLogin):
 )
 def me(user: CurrentUser):
     return user
+
+
+@router.patch("/me", response_model=UserOut)
+def update_me(db: DB, user: CurrentUser, payload: ProfileUpdate):
+    return auth_service.update_profile(db, user, payload)
+
+
+@router.post("/me/avatar", response_model=UserOut)
+def upload_avatar(db: DB, user: CurrentUser, file: Annotated[UploadFile, File()]):
+    return media_service.save_avatar(db, user, file)

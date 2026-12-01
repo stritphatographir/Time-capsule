@@ -7,7 +7,13 @@ from app.schemas.base import CamelModel
 from app.schemas.recipient import EMAIL_PATTERN
 
 
+class ProfileUpdate(CamelModel):
+    display_name: str | None = Field(default=None, min_length=1, max_length=100)
+    bio: str | None = Field(default=None, max_length=280)
+
+
 class UserRegister(CamelModel):
+    display_name: str | None = Field(default=None, min_length=1, max_length=100)
     email: str = Field(max_length=254, pattern=EMAIL_PATTERN)
     username: str = Field(min_length=3, max_length=30, pattern=r"^[A-Za-z0-9_]+$")
     password: str = Field(min_length=8, max_length=72)
@@ -50,10 +56,19 @@ class UserLogin(CamelModel):
         return value.lower()
 
 
-class UserOut(CamelModel):
+class UserCard(CamelModel):
     id: int
-    email: str
     username: str
+    display_name: str | None
+    avatar_url: str | None
+
+
+class UserProfile(UserCard):
+    bio: str | None
+
+
+class UserOut(UserProfile):
+    email: str
     role: Literal["user", "admin"]
     created_at: datetime
 
@@ -61,3 +76,4 @@ class UserOut(CamelModel):
 class TokenOut(CamelModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"
+    user: UserOut

@@ -78,3 +78,41 @@ class PermissionDeniedError(AppError):
 class DuplicateUserError(AppError):
     status_code = 409
     code = "duplicate_user"
+
+
+class NotFoundError(AppError):
+    status_code = 404
+    code = "not_found"
+
+
+class ConflictError(AppError):
+    status_code = 409
+    code = "conflict"
+
+
+class FieldError(AppError):
+    status_code = 422
+    code = "validation_error"
+
+    def __init__(self, fields):
+        super().__init__("The request is not valid.")
+        self.fields = fields
+
+
+class UploadTooLargeError(AppError):
+    status_code = 413
+    code = "upload_too_large"
+
+
+class InvalidMediaTypeError(AppError):
+    status_code = 415
+    code = "invalid_media_type"
+
+
+class RateLimitError(AppError):
+    status_code = 429
+    code = "rate_limit_exceeded"
+
+    def __init__(self, retry_after):
+        super().__init__("Too many requests. Try again later.")
+        self.headers = {"Retry-After": str(retry_after)}

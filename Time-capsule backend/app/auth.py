@@ -13,16 +13,25 @@ from app.security import decode_access_token
 bearer_scheme = HTTPBearer(auto_error=False, description="JWT из POST /auth/login")
 
 
-def get_current_user(
+def get_optional_user(
     db: DB, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)]
-) -> User:
+) -> User | None:
     if credentials is None:
-        raise NotAuthenticatedError("Authentication required.")
+        return None
     user_id = decode_access_token(credentials.credentials)
     user = db.get(User, user_id) if user_id is not None else None
     if user is None:
         # Токен подписан верно, но пользователя уже удалили. Это тоже 401.
         raise NotAuthenticatedError("Invalid or expired token.")
+    return user
+
+
+OptionalUser = Annotated[User | None, Depends(get_optional_user)]
+
+
+def get_current_user(user: OptionalUser) -> User:
+    if user is None:
+        raise NotAuthenticatedError("Authentication required.")
     return user
 
 

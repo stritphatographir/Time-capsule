@@ -23,7 +23,7 @@ def register_user(db: Session, payload: UserRegister) -> User:
         field = "email" if taken.email == payload.email else "username"
         raise DuplicateUserError(f"This {field} is already registered.")
     # Роль не берём из запроса: иначе любой мог бы зарегистрироваться админом.
-    user = User(email=payload.email, username=payload.username,
+    user = User(email=payload.email, username=payload.username, display_name=payload.display_name,
                 password_hash=hash_password(payload.password), role="user", created_at=utcnow())
     db.add(user)
     try:
@@ -35,10 +35,17 @@ def register_user(db: Session, payload: UserRegister) -> User:
     return user
 
 
-def login_user(db: Session, payload: UserLogin) -> str:
+def login_user(db: Session, payload: UserLogin) -> tuple[str, User]:
     user = db.scalar(select(User).where(or_(User.email == payload.login, User.username == payload.login)))
     ok = verify_password(payload.password, user.password_hash if user else _dummy_hash())
     if user is None or not ok:
         # Одно и то же сообщение для неверного логина и неверного пароля.
         raise InvalidCredentialsError("Incorrect login or password.")
-    return create_access_token(user.id)
+    return create_access_token(user.id), user
+
+
+def update_profile(db, user, payload):
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(user, field, value)
+    db.commit()
+    return user

@@ -1,9 +1,35 @@
 from datetime import datetime
 from enum import Enum
+from typing import Annotated, Literal
 
 from pydantic import ConfigDict, Field, model_validator
 
 from app.schemas.base import CamelModel
+from app.schemas.user import UserCard
+
+Visibility = Literal["private", "friends", "public"]
+MemberRole = Literal["recipient", "contributor"]
+Emoji = Literal["heart", "tear", "laugh", "wow", "fire"]
+Username = Annotated[str, Field(min_length=3, max_length=30, pattern=r"^[A-Za-z0-9_]+$")]
+
+
+class MediaOut(CamelModel):
+    id: int
+    kind: Literal["photo", "audio"]
+    mime: str
+    size: int
+    url: str
+    created_at: datetime
+
+
+class MemberOut(CamelModel):
+    user: UserCard
+    role: MemberRole
+
+
+class ReactionOut(CamelModel):
+    reaction_counts: dict[Emoji, int]
+    my_reaction: Emoji | None
 
 
 class CapsuleStatus(str, Enum):
@@ -20,6 +46,10 @@ class Song(CamelModel):
 
 
 class CapsuleCreate(CamelModel):
+    visibility: Visibility = "private"
+    hide_open_date: bool = False
+    recipient_usernames: list[Username] = Field(default_factory=list, max_length=20)
+    contributor_usernames: list[Username] = Field(default_factory=list, max_length=20)
     title: str = Field(min_length=1, max_length=100)
     message: str = Field(min_length=1, max_length=5000)
     prediction: str | None = Field(default=None, min_length=1, max_length=240)
@@ -46,24 +76,31 @@ class CapsuleUpdate(CamelModel):
     message: str | None = Field(default=None, min_length=1, max_length=5000)
     prediction: str | None = Field(default=None, min_length=1, max_length=240)
     open_at: datetime | None = None
+    visibility: Visibility | None = None
     song: Song | None = None  # В PATCH явный null убирает песню.
 
     @model_validator(mode="after")
     def check_fields(self):
         if not self.model_fields_set:
             raise ValueError("Send at least one field to update.")
-        for name in ("title", "message", "open_at"):
+        for name in ("title", "message", "open_at", "visibility"):
             if name in self.model_fields_set and getattr(self, name) is None:
                 raise ValueError(f"{name} cannot be null.")
         return self
 
 
-class CapsuleOut(CamelModel):
+class CapsuleOut(ReactionOut):
+    visibility: Visibility
+    mystery: bool
+    owner: UserCard | None
+    my_role: Literal["owner", "recipient", "contributor", "viewer"]
+    media_count: int
+    comment_count: int
     id: int
     title: str
     created_at: datetime
     prediction: str | None = Field(default=None, min_length=1, max_length=240)
-    open_at: datetime
+    open_at: datetime | None
     opened_at: datetime | None = None
     status: CapsuleStatus
     reflection: str | None = None
@@ -86,5 +123,7 @@ class NoteCount(CamelModel):
 
 
 class CapsuleDetail(CapsuleOut):
+    media: list[MediaOut]
+    members: list[MemberOut]
     note_count: int
     notes: list[SignedNote]

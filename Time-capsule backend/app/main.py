@@ -1,3 +1,4 @@
+import os
 from typing import Literal
 
 from fastapi import FastAPI, Request
@@ -9,7 +10,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.exceptions import AppError
 from app.frontend import install_frontend
-from app.routers import auth, capsules, recipients, songs
+from app.routers import auth, capsules, media, recipients, social, songs
+from app.services.rate_limit import AuthRateLimiter
 
 app = FastAPI(
     title="Time Capsule API",
@@ -19,16 +21,10 @@ app = FastAPI(
         "share the capsule with recipients and break the seal when the day comes."
     ),
 )
-# Keep the separate local frontend available for Live Server development.
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://127.0.0.1:5500", "http://localhost:5500"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-    expose_headers=["Location"],
-)
-
+app.state.auth_rate_limiter = AuthRateLimiter()
 app.include_router(auth.router)
+app.include_router(media.router)
+app.include_router(social.router)
 app.include_router(capsules.router)
 app.include_router(recipients.router)
 app.include_router(songs.router)
@@ -36,12 +32,32 @@ install_frontend(app)
 
 
 @app.middleware("http")
-async def prevent_capsule_caching(request: Request, call_next):
-    response = await call_next(request)
+async def apply_request_policies(request: Request, call_next):
     path = request.url.path
-    if path == "/capsules" or path.startswith("/capsules/"):
+    if request.method == "POST" and path.rstrip("/") in ("/auth/login", "/auth/register"):
+        try:
+            ip = request.client.host if request.client else "unknown"
+            request.app.state.auth_rate_limiter.check(path.rstrip("/"), ip)
+        except AppError as exc:
+            return await handle_app_error(request, exc)
+    response = await call_next(request)
+    if path == "/capsules" or path.startswith(("/capsules/", "/public/capsules/", "/media/", "/users/")) or path == "/feed":
         response.headers["Cache-Control"] = "no-store"
     return response
+
+
+# Keep the separate local frontend available for Live Server development.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        origin.strip() for origin in os.getenv(
+            "CORS_ORIGINS", "http://127.0.0.1:5500,http://localhost:5500",
+        ).split(",") if origin.strip()
+    ],
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["Location"],
+)
 
 
 def error_body(code: str, message: str, fields: list[dict] | None = None) -> dict:
@@ -55,7 +71,7 @@ def error_body(code: str, message: str, fields: list[dict] | None = None) -> dic
 async def handle_app_error(request: Request, exc: AppError):
     # У ошибок 401 есть заголовок WWW-Authenticate, у остальных headers нет.
     headers = getattr(exc, "headers", None)
-    return JSONResponse(status_code=exc.status_code, content=error_body(exc.code, exc.message), headers=headers)
+    return JSONResponse(status_code=exc.status_code, content=error_body(exc.code, exc.message, getattr(exc, "fields", None)), headers=headers)
 
 
 @app.exception_handler(RequestValidationError)

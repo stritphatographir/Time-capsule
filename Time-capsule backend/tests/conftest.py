@@ -14,7 +14,9 @@ from sqlalchemy.schema import CreateSchema, DropSchema
 from app.database import engine
 from app.main import app
 
-TEST_SECRET = "test-secret-" + "x" * 32
+from app.services.rate_limit import AuthRateLimiter
+
+TEST_SECRET = "test-secret-" + "x" * 52
 
 
 def register_and_login(api, username, password="correct-horse-1"):
@@ -29,6 +31,7 @@ def register_and_login(api, username, password="correct-horse-1"):
 def db_api(monkeypatch):
     """Клиент без токена. На нём проверяем 401. Остальные фикстуры строятся поверх него."""
     monkeypatch.setenv("JWT_SECRET", TEST_SECRET)
+    app.state.auth_rate_limiter = AuthRateLimiter()
     monkeypatch.setenv("BCRYPT_ROUNDS", "4")
     url = make_url(os.environ["TEST_DATABASE_URL"]).set(drivername="postgresql+psycopg")
     admin = create_engine(url)

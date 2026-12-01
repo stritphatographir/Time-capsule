@@ -20,6 +20,17 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(100))
     role: Mapped[str] = mapped_column(String(10), default="user", server_default="user")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    display_name: Mapped[str | None] = mapped_column(String(100))
+    bio: Mapped[str | None] = mapped_column(String(280))
+    avatar_file: Mapped[str | None] = mapped_column(String(80), unique=True)
+    avatar_mime: Mapped[str | None] = mapped_column(String(30))
+
+    @property
+    def avatar_url(self) -> str | None:
+        if self.avatar_file:
+            return f"/avatars/{self.avatar_file}"
+        return None
+
     capsules: Mapped[list["Capsule"]] = relationship(back_populates="owner", cascade="all, delete-orphan", passive_deletes=True)
 
 
@@ -30,6 +41,7 @@ class Capsule(Base):
         CheckConstraint("opened_at IS NULL OR opened_at >= open_at", name="valid_seal"),
         CheckConstraint("reflection IS NULL OR opened_at IS NOT NULL", name="reflection_after_opening"),
         Index("ix_capsules_open_at_id", "open_at", "id"),
+        CheckConstraint("visibility IN ('private', 'friends', 'public')", name="valid_visibility"),
     )
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(100))
@@ -44,6 +56,9 @@ class Capsule(Base):
     opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # NULL бывает только у капсул, созданных до появления пользователей. Их видит только админ.
     owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    visibility: Mapped[str] = mapped_column(String(10), default="private", server_default="private")
+    hide_open_date: Mapped[bool] = mapped_column(default=False, server_default="false")
+    members: Mapped[list["CapsuleMember"]] = relationship(passive_deletes="all")
     owner: Mapped["User | None"] = relationship(back_populates="capsules")
     notes: Mapped[list["CapsuleNote"]] = relationship(back_populates="capsule", cascade="all, delete-orphan", passive_deletes=True)
     recipients: Mapped[list["Recipient"]] = relationship(back_populates="capsule", cascade="all, delete-orphan", passive_deletes=True)
@@ -71,3 +86,101 @@ class CapsuleNote(Base):
     signature: Mapped[str] = mapped_column(String(80))
     text: Mapped[str] = mapped_column(String(600))
     capsule: Mapped[Capsule] = relationship(back_populates="notes")
+
+
+class Friendship(Base):
+    __tablename__ = "friendships"
+    __table_args__ = (
+        UniqueConstraint("low_id", "high_id", name="uq_friendship_pair"),
+        CheckConstraint("low_id < high_id", name="ordered_friendship_pair"),
+        CheckConstraint("sender_id IN (low_id, high_id)", name="valid_friendship_sender"),
+        Index("ix_friendships_high_id", "high_id"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    low_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    high_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    sender_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    @property
+    def receiver_id(self) -> int:
+        return self.high_id if self.sender_id == self.low_id else self.low_id
+
+
+class CapsuleMember(Base):
+    __tablename__ = "capsule_members"
+    __table_args__ = (
+        CheckConstraint("role IN ('recipient', 'contributor')", name="valid_member_role"),
+        Index("ix_capsule_members_user_id", "user_id"),
+    )
+    capsule_id: Mapped[int] = mapped_column(ForeignKey("capsules.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    role: Mapped[str] = mapped_column(String(12), primary_key=True)
+    user: Mapped[User] = relationship()
+
+
+class Media(Base):
+    __tablename__ = "media"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    capsule_id: Mapped[int] = mapped_column(ForeignKey("capsules.id", ondelete="CASCADE"), index=True)
+    uploader_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    filename: Mapped[str] = mapped_column(String(80), unique=True)
+    mime: Mapped[str] = mapped_column(String(30))
+    size: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    @property
+    def kind(self) -> str:
+        return "photo" if self.mime.startswith("image/") else "audio"
+
+    @property
+    def url(self) -> str:
+        return f"/media/{self.id}"
+
+
+class Activity(Base):
+    __tablename__ = "activities"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    type: Mapped[str] = mapped_column(String(10))
+    actor_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    friend_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    capsule_id: Mapped[int | None] = mapped_column(ForeignKey("capsules.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    actor: Mapped[User] = relationship(foreign_keys=[actor_id])
+    friend: Mapped[User | None] = relationship(foreign_keys=[friend_id])
+    capsule: Mapped[Capsule | None] = relationship()
+
+
+class Reaction(Base):
+    __tablename__ = "reactions"
+    __table_args__ = (CheckConstraint("emoji IN ('heart','tear','laugh','wow','fire')", name="valid_reaction"),)
+    capsule_id: Mapped[int] = mapped_column(ForeignKey("capsules.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    emoji: Mapped[str] = mapped_column(String(5))
+
+
+class Comment(Base):
+    __tablename__ = "comments"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    capsule_id: Mapped[int] = mapped_column(ForeignKey("capsules.id", ondelete="CASCADE"), index=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    text: Mapped[str] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    author: Mapped[User] = relationship()
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+    __table_args__ = (UniqueConstraint("user_id", "ready_capsule_id", name="uq_notification_ready"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    ready_capsule_id: Mapped[int | None] = mapped_column(ForeignKey("capsules.id", ondelete="CASCADE"))
+    type: Mapped[str] = mapped_column(String(30))
+    payload: Mapped[dict] = mapped_column(JSONB)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    @property
+    def read(self) -> bool:
+        return self.read_at is not None

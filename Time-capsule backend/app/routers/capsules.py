@@ -1,6 +1,6 @@
 """Здесь описаны HTTP-запросы к капсулам. Правила открытия и редактирования — в capsule_service."""
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Path, Query, Request, Response, status
 
@@ -38,8 +38,9 @@ def list_capsules(
     search: Annotated[str | None, Query(min_length=1, max_length=100, description="Search in title")] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
+    scope: Literal["mine", "inbox", "all"] = "mine",
 ):
-    return capsule_service.list_capsules(db, user, status_filter, search, limit, offset)
+    return capsule_service.list_capsules(db, user, status_filter, search, limit, offset, scope)
 
 
 @router.post(

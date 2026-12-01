@@ -197,8 +197,9 @@ def test_user_cannot_read_modify_or_delete_foreign_capsule(client, make_client):
     capsule_id = make_capsule(client)
     bob = make_client("bob")
     base = f"/capsules/{capsule_id}"
+    assert bob.get(base).status_code == 404
     responses = [
-        bob.get(base), bob.patch(base, json={"title": "Hacked"}), bob.delete(base),
+        bob.patch(base, json={"title": "Hacked"}), bob.delete(base),
         bob.post(f"{base}/open"), bob.put(f"{base}/reflection", json={"text": "x"}),
         bob.get(f"{base}/recipients"), bob.post(f"{base}/recipients", json={"email": "x@example.com"}),
         bob.delete(f"{base}/recipients/1"),
@@ -229,7 +230,7 @@ def test_any_logged_in_user_can_add_note_to_foreign_capsule(client, make_client)
     response = bob.post(f"/capsules/{capsule_id}/notes", json={"signature": "Bob", "text": "Hi!"})
     assert response.status_code == 201 and response.json() == {"noteCount": 1}
     # А прочитать капсулу Боб по-прежнему не может.
-    assert bob.get(f"/capsules/{capsule_id}").status_code == 403
+    assert bob.get(f"/capsules/{capsule_id}").status_code == 404
 
 
 def test_owner_can_manage_own_capsule(client):
@@ -254,7 +255,7 @@ def test_anniversaries_are_limited_to_own_capsules(client, make_client, monkeypa
 def test_admin_sees_and_manages_everything(client, make_client):
     capsule_id = make_capsule(client)
     boss = make_client("boss")
-    assert boss.get(f"/capsules/{capsule_id}").status_code == 403  # пока обычный пользователь
+    assert boss.get(f"/capsules/{capsule_id}").status_code == 404  # пока обычный пользователь
     make_admin.main("boss")
     assert boss.get("/auth/me").json()["role"] == "admin"
     assert [c["id"] for c in boss.get("/capsules").json()] == [capsule_id]
@@ -277,7 +278,7 @@ def test_legacy_capsule_without_owner_is_admin_only(client, make_client):
             "VALUES ('Old', 'm', now() - interval '1 day', now() + interval '1 day')"
         ))
     assert client.get("/capsules").json() == []
-    assert client.get("/capsules/1").status_code == 403
+    assert client.get("/capsules/1").status_code == 404
     boss = make_client("boss")
     make_admin.main("boss")
     assert boss.get("/capsules/1").status_code == 200
