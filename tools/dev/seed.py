@@ -11,7 +11,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 BASE_URL = os.getenv("TC_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
-PASSWORD = "password123"
+PASSWORD = os.getenv("TC_SEED_PASSWORD", "password123")
 PEOPLE = {
     "amir": "Amir T.",
     "balausa": "Balausa",

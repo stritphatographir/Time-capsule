@@ -16,3 +16,4 @@ shots/
 # Presentation renders (regenerate with Playwright)
 presentation/shots/
 .frontend-slides/
+.demo-credentials
