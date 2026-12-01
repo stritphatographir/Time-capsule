@@ -19,3 +19,4 @@ Status: spec committed; workers launching.
 - Deck merged (76f73e8): 22 slides Night Airmail, img slots empty -> fill after redesign.
 - Redesign merged+deployed (e37a237 + Dockerfile img fix). Persona audit (Gemini Neon) running. TODO after refinements: capture clean viewport screenshots into presentation/img/{landing,home,create,break-seal-1,break-seal-2,capsule-open,feed,friends,profile,mobile}.png; seed prod demo account.
 - Audit (25 findings) triaged -> 3 workers: Codex backend refine, Claude frontend UX refine (port 8300), Claude deck refine. Then: merge, tests, deploy, clean screenshots into presentation/img, prod demo seed (TC_BASE_URL), final re-audit.
+- Claude 5h limit hit 04:10 (resets ~09:10). Frontend refine WIP e3b296e -> Codex finishing. Deck refine merged (8eced7e, 23 slides).

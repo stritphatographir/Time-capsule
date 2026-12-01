@@ -28,7 +28,7 @@ Open [the website](http://127.0.0.1:8000/app/) to create letters, attach songs, 
 Google sign-in is optional. In [Google Cloud Console](https://console.cloud.google.com/), select or create a project. Configure the OAuth consent screen in Google Auth Platform, then create an OAuth client with application type **Web application**. Add these **Authorized JavaScript origins**:
 
 - `https://time-capsule.ailab-sdu.com`
-- `https://timecapsule.ailab-sdu.com`
+- `https://time-capsule.ailab-sdu.com`
 - `http://127.0.0.1:8000`
 
 Set `GOOGLE_CLIENT_ID` to that client ID in the backend environment. No client secret or redirect URI is needed. Google Identity Services supplies an ID token; send it as `POST /auth/google {"credential":"<ID token>"}`. The response is `{accessToken, tokenType, user}`, as for password login. `GET /auth/config` is public and returns `{"googleClientId":"<client ID>"}` or `{"googleClientId":null}`. With no client ID, Google sign-in returns 503. Verified Google email addresses link to existing accounts without changing their passwords. New Google accounts have no password and cannot use password login. Google picture URLs are not imported because avatars use local files.
