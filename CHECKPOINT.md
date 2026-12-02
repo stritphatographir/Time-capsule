@@ -21,3 +21,4 @@ Status: spec committed; workers launching.
 - Audit (25 findings) triaged -> 3 workers: Codex backend refine, Claude frontend UX refine (port 8300), Claude deck refine. Then: merge, tests, deploy, clean screenshots into presentation/img, prod demo seed (TC_BASE_URL), final re-audit.
 - Claude 5h limit hit 04:10 (resets ~09:10). Frontend refine WIP e3b296e -> Codex finishing. Deck refine merged (8eced7e, 23 slides).
 - DONE 2026-12-02: refine merged+deployed (39cdf8d, 138 tests), deck auth slide fixed, live screenshots in deck (04ff53d), prod demo seeded (creds in .demo-credentials, gitignored). Open: Google client id from user; slide 21 <Name> placeholders; merge teammate main into v2 after her submission.
+- Song autoplay on break (122ed50) verified locally; app files no-cache (29d760f). Live needs CF purge (old JS cached at edge); CF Browser Cache TTL forces max-age=14400 -> ask user to set 'Respect existing headers'.
