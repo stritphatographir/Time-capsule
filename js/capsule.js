@@ -1,5 +1,6 @@
 import {
-  currentUser, getCapsule, isApiCapsuleId, loginUrl, openCapsule, saveReflection, songStoreUrl, submitCapsuleNote, token,
+  currentUser, getCapsule, isApiCapsuleId, loginUrl, openCapsule, saveReflection, searchSongsOnServer, songStoreUrl,
+  submitCapsuleNote, token,
 } from "./api.js";
 import { DEMO_CAPSULE_ID, getDemoCapsule, openDemoCapsule } from "./legacy-demo.js";
 import { capsuleSocial, mediaGallery, sealedMedia } from "./capsule-social.js";
@@ -349,6 +350,14 @@ function renderReady({ replay = false } = {}) {
   error.hidden = true;
   if (canOpen) {
     const control = breakButton();
+    if (capsule.song) {
+      // Fetch the preview link now, so the player already has a source when the press unlocks it.
+      resolvePreview(capsule.song).then((url) => {
+        if (url && !songPlayer.src) songPlayer.src = url;
+      });
+      control.addEventListener("pointerdown", unlockSong);
+      control.addEventListener("keydown", unlockSong);
+    }
     const hint = el("p", "stage-hint", "Press and hold, or press twice.");
     const tools = el("div", "stage-tools");
     tools.append(soundToggle());
@@ -403,6 +412,41 @@ function openedLine() {
   return gap ? `Opened ${formatDate(when)}, ${gap} after ${who}.` : `Opened ${formatDate(when)}.`;
 }
 
+const songPlayer = el("audio");
+songPlayer.preload = "auto";
+let songUnlocked = false;
+
+// Songs saved without a preview link (older capsules, demo data) get one from the iTunes search.
+function resolvePreview(song) {
+  if (!song) return Promise.resolve(null);
+  if (song.previewUrl) return Promise.resolve(song.previewUrl);
+  if (!song.lookup) {
+    song.lookup = searchSongsOnServer(`${song.title} ${song.artist}`)
+      .then((results) => (Array.isArray(results) ? results.find((r) => r.previewUrl)?.previewUrl : null) || null)
+      .catch(() => null);
+  }
+  return song.lookup;
+}
+
+// Safari and mobile browsers only allow sound that starts inside a user gesture.
+// A muted play-and-pause during the press unlocks the player for the reveal.
+function unlockSong() {
+  if (songUnlocked || !capsule?.song) return;
+  songUnlocked = true;
+  resolvePreview(capsule.song).then((url) => {
+    if (url && !songPlayer.src) songPlayer.src = url;
+  });
+  songPlayer.muted = true;
+  const attempt = songPlayer.play();
+  const restore = () => {
+    songPlayer.pause();
+    songPlayer.currentTime = 0;
+    songPlayer.muted = false;
+  };
+  if (attempt?.then) attempt.then(restore, restore);
+  else restore();
+}
+
 function buildSong(song) {
   const box = el("div", "song-card");
 
@@ -418,13 +462,17 @@ function buildSong(song) {
   const info = el("div", "selected-info");
   info.append(el("p", "song-kicker", "The soundtrack"), el("p", "song-name", song.title), el("p", "song-artist", song.artist));
 
-  let audio = null;
-  if (song.previewUrl) {
-    audio = el("audio");
-    audio.controls = true;
-    audio.src = song.previewUrl;
-    info.append(audio);
-  }
+  // One shared player: it was unlocked during the press on "Break the seal",
+  // so the browser lets it start with sound once the letter is out.
+  const audio = songPlayer;
+  audio.controls = true;
+  audio.hidden = !song.previewUrl;
+  info.append(audio);
+  resolvePreview(song).then((url) => {
+    if (!url) return;
+    if (audio.src !== url) audio.src = url;
+    audio.hidden = false;
+  });
 
   const storeUrl = songStoreUrl(song);
   if (storeUrl) {
@@ -652,7 +700,13 @@ function renderOpened(justOpened) {
     after() {
       title.focus({ preventScroll: true });
       // При повторном просмотре песню запускает сам читатель.
-      if (audio) audio.play().catch(() => {});
+      if (audio && capsule.song) {
+        resolvePreview(capsule.song).then((url) => {
+          if (!url) return;
+          if (!audio.src) audio.src = url;
+          audio.play().catch(() => {});
+        });
+      }
     },
   };
 }
