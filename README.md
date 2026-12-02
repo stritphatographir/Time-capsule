@@ -2,6 +2,14 @@
 
 Send a letter, a song, and a prediction to your future self. FastAPI holds the contents back until the opening date arrives and someone breaks the seal. After opening, you can write a reflection and revisit the letter on its anniversary.
 
+## Live application
+
+- **App:** https://time-capsule.ailab-sdu.com/app/
+- **API docs (Swagger):** https://time-capsule.ailab-sdu.com/docs
+- **Presentation:** https://time-capsule.ailab-sdu.com/presentation/
+
+The frontend (HTML, CSS, ES modules) and the FastAPI backend run in one Docker container on an Oracle Cloud server, next to a PostgreSQL 17 container. A Cloudflare Tunnel publishes the site over HTTPS. Configuration comes from environment variables in a server-only `.env` file (`DATABASE_URL`, `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `CORS_ORIGINS` and others; see `.env.example`). Deployment steps are in [DEPLOY.md](DEPLOY.md).
+
 ## Run locally on Windows
 
 You need Python 3.13 or later and PostgreSQL. The included Docker Compose service starts a local PostgreSQL instance with a named volume. From the repository root, run these commands in the same PowerShell window:
@@ -74,3 +82,17 @@ $env:TEST_DATABASE_URL = $env:DATABASE_URL
 cd 'Time-capsule backend'
 ..\.venv\Scripts\python.exe -m pytest -q
 ```
+
+## Debugging and AI-assisted development
+
+We tested the integrated app with pytest (140 tests, each in its own migrated PostgreSQL schema), browser DevTools, and Playwright scripts that drive the live site (`tools/dev/`). Problems we found and fixed:
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Every capsule request returned 401 from the website | The pages sent no token | The API client adds `Authorization: Bearer <token>` and sends you to log in on a 401 |
+| The production container crashed on start: `Directory '/srv/timecapsule/img' does not exist` | The Docker image did not copy the `img` folder | Added `img` to the Dockerfile copy step |
+| Login rate limiting counted every visitor as one IP | Behind the tunnel all requests came from the proxy | The real IP is read from `CF-Connecting-IP`, only from trusted proxy networks |
+| After a deploy, browsers still ran the old JavaScript | Cloudflare cached the files at its edge | The app sends `Cache-Control: no-cache` for `/app`, enforced by a test |
+| The song did not play when the seal broke | Older capsules had no preview link, and browsers block sound outside a click | Look up the preview through iTunes and unlock audio on the press of the button |
+
+We used AI coding agents as tools. We wrote the spec first (`docs/superpowers/specs/`), the agents drafted code to it, and we reviewed every change and kept the test suite green before merging. A second model reviewed the backend, and we checked and fixed its findings. We can explain and change any part of the code.
