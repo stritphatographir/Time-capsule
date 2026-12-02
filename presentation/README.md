@@ -60,7 +60,7 @@ To capture them:
 
 Every number lives in one place: the `STATS` object and the `STAGES` array near the top of the `<script>` in `defense.html`. Slide 10's tiles and bars, the stage counters, the table count on slide 11 and the test count on slide 21 are filled from them. The last `STAGES` row is the final stage. The code keeps moving while parallel work merges, so recount on the current `v2` HEAD and edit that row (and `STATS.countedAt`, `STATS.migrations`) just before presenting.
 
-The current last row was counted at `v2` commit `f6d9e4d`: 130 tests (130 passed), 45 endpoints, 11 tables, 6 migrations, 9,847 lines. Run these from the repository root (Git Bash):
+The current last row was counted at `v2` commit `b6629b8`: 139 tests (139 passed), 46 endpoints, 11 tables, 6 migrations, 11,369 lines. Run these from the repository root (Git Bash):
 
 ```sh
 C=HEAD   # or a milestone commit
