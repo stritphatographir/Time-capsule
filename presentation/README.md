@@ -1,6 +1,6 @@
-# Time Capsule defense deck
+# Time Capsule presentation
 
-`defense.html` is a single self-contained presentation (23 slides) for defending Time Capsule to teachers and the client. It uses the app's Airmail language: navy postal ink, airmail red and blue stripes, stamps and postmarks. Fonts load from Google Fonts, so connect to the internet once before presenting. Without a connection the deck still works with fallback fonts.
+`defense.html` is a single self-contained presentation (23 slides) about Time Capsule, written for any audience. It uses the app's Airmail language: navy postal ink, airmail red and blue stripes, stamps and postmarks. Fonts load from Google Fonts, so connect to the internet once before presenting. Without a connection the deck still works with fallback fonts.
 
 ## Present
 
@@ -25,7 +25,7 @@ Each slide has its notes in an HTML comment that starts with `NOTES:`, inside it
 
 ### Demo tip
 
-Slides 2 and 23 have a QR code for the live app, `https://time-capsule.ailab-sdu.com/app/`. Ask the client to sign up and seal a capsule that opens one minute later. On the last slide, ask them to break the seal.
+Slides 2 and 23 have a QR code for the live app, `https://time-capsule.ailab-sdu.com/app/`. Ask someone in the audience to sign up and seal a capsule that opens one minute later. On the last slide, ask them to break the seal.
 
 ### Edit text in the browser
 
@@ -33,7 +33,7 @@ Press `E`, or hover the top-left corner and click **Edit**. Click any text to ch
 
 ## Before you present: fill in the ownership line
 
-Slide 21 (How we worked) ends with a "Who owns what" line. Replace each `<Name>` placeholder and its area with the presenter and the part they own. Press `E` and click the line, or edit the `<p class="own">` element in `defense.html`. Each presenter should be ready to explain and change their part live.
+Slide 21 (How we worked) ends with a "Built together" line naming both authors. Both presenters should be ready to explain and change any part live.
 
 ## Screenshots
 
@@ -58,7 +58,7 @@ To capture them:
 
 ## Repository figures (slides 3 to 10, 11 and 21)
 
-Every number lives in one place: the `STATS` object and the `STAGES` array near the top of the `<script>` in `defense.html`. Slide 10's tiles and bars, the stage counters, the table count on slide 11 and the test count on slide 21 are filled from them. The last `STAGES` row is the "at defense time" value. The code keeps moving while parallel work merges, so recount on the current `v2` HEAD and edit that row (and `STATS.countedAt`, `STATS.migrations`) just before presenting.
+Every number lives in one place: the `STATS` object and the `STAGES` array near the top of the `<script>` in `defense.html`. Slide 10's tiles and bars, the stage counters, the table count on slide 11 and the test count on slide 21 are filled from them. The last `STAGES` row is the final stage. The code keeps moving while parallel work merges, so recount on the current `v2` HEAD and edit that row (and `STATS.countedAt`, `STATS.migrations`) just before presenting.
 
 The current last row was counted at `v2` commit `f6d9e4d`: 130 tests (130 passed), 45 endpoints, 11 tables, 6 migrations, 9,847 lines. Run these from the repository root (Git Bash):
 
