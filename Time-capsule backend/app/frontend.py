@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -35,11 +35,17 @@ def install_frontend(app: FastAPI) -> None:
     @app.middleware("http")
     async def revalidate_frontend(request: Request, call_next):
         response = await call_next(request)
-        if request.url.path.startswith("/app"):
+        if request.url.path.startswith(("/app", "/presentation")):
             response.headers["Cache-Control"] = "no-cache"
         return response
 
     app.mount("/app/css", StaticFiles(directory=PROJECT_ROOT / "css"), name="frontend_css")
     app.mount("/app/js", StaticFiles(directory=PROJECT_ROOT / "js"), name="frontend_js")
     app.mount("/app/img", StaticFiles(directory=PROJECT_ROOT / "img"), name="frontend_img")
+    # The presentation deck: /presentation/ opens defense.html; only its images are exposed besides it.
+    deck = PROJECT_ROOT / "presentation"
+    if (deck / "defense.html").is_file():
+        app.add_api_route("/presentation", lambda: RedirectResponse("/presentation/"), methods=["GET", "HEAD"], include_in_schema=False)
+        app.add_api_route("/presentation/", lambda: FileResponse(deck / "defense.html"), methods=["GET", "HEAD"], include_in_schema=False)
+        app.mount("/presentation/img", StaticFiles(directory=deck / "img"), name="presentation_img")
     app.include_router(router)

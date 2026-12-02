@@ -57,3 +57,11 @@ def test_frontend_files_are_revalidated_after_each_deploy(client):
     # Без этого CDN часами отдаёт старые JS-модули после деплоя.
     for path in ("/app/", "/app/capsule.html", "/app/js/capsule.js", "/app/css/styles.css"):
         assert client.get(path).headers["Cache-Control"] in {"no-cache", "no-store"}, path
+
+
+def test_presentation_deck_is_served_without_the_notes(client):
+    page = client.get("/presentation/")
+    assert page.status_code == 200 and "<title>Time Capsule</title>" in page.text
+    assert client.get("/presentation/img/landing.png").status_code == 200
+    assert client.get("/presentation/README.md").status_code == 404
+    assert client.get("/presentation/DEFENSE-PREP.md").status_code == 404
