@@ -51,3 +51,9 @@ def test_signed_out_landing_sends_new_writers_through_sign_up(client):
 def test_auth_forms_submit_explicitly(client):
     for page in ("login.html", "signup.html"):
         assert '<button type="submit"' in client.get(f"/app/{page}").text, page
+
+
+def test_frontend_files_are_revalidated_after_each_deploy(client):
+    # Без этого CDN часами отдаёт старые JS-модули после деплоя.
+    for path in ("/app/", "/app/capsule.html", "/app/js/capsule.js", "/app/css/styles.css"):
+        assert client.get(path).headers["Cache-Control"] in {"no-cache", "no-store"}, path

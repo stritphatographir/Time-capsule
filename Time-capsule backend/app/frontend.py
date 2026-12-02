@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from fastapi import APIRouter, FastAPI, HTTPException
+from fastapi import APIRouter, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -29,6 +29,16 @@ def frontend_file(filename: str):
 
 
 def install_frontend(app: FastAPI) -> None:
+    # Cloudflare caches .js/.css at its edge by default, so a deploy could keep
+    # serving old modules for hours. "no-cache" makes browsers and the CDN
+    # revalidate every time (StaticFiles answers with 304 when nothing changed).
+    @app.middleware("http")
+    async def revalidate_frontend(request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith("/app"):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
     app.mount("/app/css", StaticFiles(directory=PROJECT_ROOT / "css"), name="frontend_css")
     app.mount("/app/js", StaticFiles(directory=PROJECT_ROOT / "js"), name="frontend_js")
     app.mount("/app/img", StaticFiles(directory=PROJECT_ROOT / "img"), name="frontend_img")
