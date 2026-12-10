@@ -8,7 +8,7 @@ Send a letter, a song, and a prediction to your future self. FastAPI holds the c
 - **API docs (Swagger):** https://time-capsule.ailab-sdu.com/docs
 - **Presentation:** https://time-capsule.ailab-sdu.com/presentation/
 
-The frontend (HTML, CSS, ES modules) and the FastAPI backend run in one Docker container on an Oracle Cloud server, next to a PostgreSQL 17 container. A Cloudflare Tunnel publishes the site over HTTPS. Configuration comes from environment variables in a server-only `.env` file (`DATABASE_URL`, `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `CORS_ORIGINS` and others; see `.env.example`). Deployment steps are in [DEPLOY.md](DEPLOY.md).
+The frontend (HTML, CSS, ES modules) and the FastAPI backend run in one Docker container on an Oracle Cloud server, next to a PostgreSQL 17 container. A Cloudflare Tunnel publishes the site over HTTPS. Configuration comes from environment variables in a server-only `.env` file (`DATABASE_URL`, `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `CORS_ORIGINS` and others; see `.env.example`). To redeploy, run `sh deploy/deploy.sh` on the server.
 
 ## Run locally on Windows
 
@@ -95,4 +95,4 @@ We tested the integrated app with pytest (140 tests, each in its own migrated Po
 | After a deploy, browsers still ran the old JavaScript | Cloudflare cached the files at its edge | The app sends `Cache-Control: no-cache` for `/app`, enforced by a test |
 | The song did not play when the seal broke | Older capsules had no preview link, and browsers block sound outside a click | Look up the preview through iTunes and unlock audio on the press of the button |
 
-We used AI coding agents as tools. We wrote the spec first (`docs/superpowers/specs/`), the agents drafted code to it, and we reviewed every change and kept the test suite green before merging. A second model reviewed the backend, and we checked and fixed its findings. We can explain and change any part of the code.
+We used AI coding agents as tools. We wrote the spec first, the agents drafted code to it, and we reviewed every change and kept the test suite green before merging. A second model reviewed the backend, and we checked and fixed its findings. We can explain and change any part of the code.

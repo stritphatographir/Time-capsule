@@ -790,7 +790,7 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(127,166,240,.8)
 
 <!-- =========================================================
      SLIDE 10: GROWTH
-     Values counted from git at each milestone commit (see presentation/README.md).
+     Values counted from git at each milestone commit.
      ========================================================= -->
 <section class="slide paper s-growth" data-title="Growth">
 <!-- NOTES: These numbers come from the repository, counted at each milestone commit, not estimated. The red bar is the code at the final stage: 139 tests collected and all passing, 46 route handlers, 11 tables built by 6 Alembic migrations, about 11,400 lines of .py, .js, .html and .css tracked in Git (the deck itself is not counted). Most of the growth is v2. The README lists the exact commands. -->
@@ -1068,7 +1068,7 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(127,166,240,.8)
      SLIDE 20: DEPLOY
      ========================================================= -->
 <section class="slide dark s-deploy" data-title="Deploy">
-<!-- NOTES: v2 deploys from the v2 branch. Backups: pg_dump in custom format from the database container, and a tar of the media volume, kept off the server (DEPLOY.md has the exact commands and the restore). Rollback: check out the previous known good commit and run compose up --build directly; never a blind Alembic downgrade. On the server, deploy.sh pulls with fast-forward only, creates secrets on the first run, builds the image natively on the ARM VM, and brings up Postgres and the app with health checks; the entrypoint applies Alembic migrations before uvicorn starts. The app listens only on localhost:8010. cloudflared publishes it through the tunnel, so no inbound port is open. One command to redeploy. -->
+<!-- NOTES: v2 deploys from the v2 branch. Backups: pg_dump in custom format from the database container, and a tar of the media volume, kept off the server. Rollback: check out the previous known good commit and run compose up --build directly; never a blind Alembic downgrade. On the server, deploy.sh pulls with fast-forward only, creates secrets on the first run, builds the image natively on the ARM VM, and brings up Postgres and the app with health checks; the entrypoint applies Alembic migrations before uvicorn starts. The app listens only on localhost:8010. cloudflared publishes it through the tunnel, so no inbound port is open. One command to redeploy. -->
   <div class="edge"></div>
   <div class="head"><p class="kicker r" style="--d:.05s">Deploy path</p><h2 class="title r" style="--d:.15s">From a branch to a live URL</h2></div>
   <div class="hops">
@@ -1102,7 +1102,7 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(127,166,240,.8)
   <div class="edge"></div>
   <div class="head"><p class="kicker r" style="--d:.05s">How we worked</p><h2 class="title r" style="--d:.15s">Human-owned, AI-assisted</h2></div>
   <div class="steps">
-    <div class="step r" style="--d:.25s"><span class="n">1</span><h3>We specified</h3><p>We designed the product and wrote the spec with its anti-goals, before any code. See <code>docs/superpowers/specs</code>.</p></div>
+    <div class="step r" style="--d:.25s"><span class="n">1</span><h3>We specified</h3><p>We designed the product and wrote the spec with its anti-goals, before any code.</p></div>
     <div class="step r" style="--d:.4s"><span class="n">2</span><h3>Agents as tools</h3><p>AI coding agents drafted to our spec, in separate worktrees, on disjoint files.</p></div>
     <div class="step r" style="--d:.55s"><span class="n">3</span><h3>We reviewed and tested</h3><p>No merge without a passing suite: <span data-stat="tests">139</span> tests, each in a fresh migrated schema.</p></div>
     <div class="step r" style="--d:.7s"><span class="n">4</span><h3>Cross-model review</h3><p>A second model checked the backend: 14 findings, which we triaged and fixed.</p></div>
@@ -1165,7 +1165,7 @@ body.editing [contenteditable="true"] { outline: 2px dashed rgba(127,166,240,.8)
 <script>
 /* ===========================================
    STATS: EVERY NUMBER IN THE DECK LIVES HERE
-   Counted from Git with the commands in presentation/README.md:
+   Counted from Git:
    tests = pytest --collect-only, endpoints = route decorators,
    tables = __tablename__, lines = tracked .py/.js/.html/.css lines
    outside presentation/.
