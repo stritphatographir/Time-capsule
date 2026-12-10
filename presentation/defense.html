@@ -1,1511 +1,774 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Time Capsule</title>
-<!-- Fonts: Big Shoulders Display (postal signage), Public Sans (civic UI text),
-     Literata (human writing), JetBrains Mono (code only). -->
+<meta name="robots" content="noindex">
+<link rel="icon" href="img/mark.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800;900&family=Literata:ital,opsz,wght@0,7..72,400;1,7..72,400&family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Golos+Text:wght@400..900&family=Literata:opsz,wght@7..72,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
-/* ===========================================
-   THEME TOKENS
-   Change these to re-colour the whole deck.
-   Derived from the app's "Airmail" direction: navy postal ink,
-   airmail red and blue, stamp gold, onionskin paper.
-   =========================================== */
+/* The deck is one dig. Slides 1-6 stand above ground: the product. Then the stage sinks and
+   slides 7-15 are soil: the engineering. At the end it comes back up, and it is night. */
 :root {
-  --stage-bg: #070d1c;
-  --slide-bg: #0E1730;
-  --night: #0E1730;        /* night sorting office */
-  --night-2: #16223F;
-  --night-3: #1E2C50;
-  --paper: #EEF2F7;        /* onionskin airmail paper */
-  --sheet: #FBFCFE;
-  --ink: #1D2742;          /* navy postal ink */
-  --ink-soft: #55607A;
-  --soft: #A3ADC4;
-  --rule: #CBD3E1;
-  --red: #CF3340;
-  --blue: #2B57A6;
-  --red-lift: #F05A63;
-  --blue-lift: #7FA6F0;
-  --gold: #E2A631;
-  --gold-lift: #F2BE55;
-  --stripe: repeating-linear-gradient(-45deg, var(--red) 0 22px, var(--paper) 22px 32px, var(--blue) 32px 54px, var(--paper) 54px 64px);
-  --font-display: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
-  --font-body: 'Public Sans', sans-serif;
-  --font-letter: 'Literata', Georgia, serif;
-  --font-code: 'JetBrains Mono', monospace;
-  --ease: cubic-bezier(.16, 1, .3, 1);
-  --lift: 0 1px 0 rgba(29,39,66,.08), 0 18px 40px -18px rgba(29,39,66,.35);
+  --ground: #F3F9F6; --sheet: #FFFFFF; --ink: #12353D; --soft: #4A656C; --line: #CFE1DD; --tint: #E3F0EC; --teal: #1C6A70;
+  --lamp: #FFC53D; --lamp-on: #3A2500; --cream: #FFF6E4;
+  --soil: #224750; --moss: #367867; --rust: #B25032; --ochre: #A15F27; --slate: #406779; --plum: #7B3E5A; --indigo: #44548B;
+  --display: "Caprasimo", Georgia, serif;
+  --ui: "Golos Text", "Segoe UI", system-ui, sans-serif;
+  --letter: "Literata", Georgia, serif;
+  --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  --lift: 0 2px 6px rgb(8 30 36 / .14), 0 24px 60px -12px rgb(8 30 36 / .4);
+  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 80' preserveAspectRatio='none'%3E%3Cpath d='M0 34C180 4 330 10 520 34s330 34 520 12 280-30 400-14v48H0z'/%3E%3C/svg%3E");
 }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: #0C1A1E; }
+body { font: 400 34px/1.4 var(--ui); color: var(--ink); -webkit-font-smoothing: antialiased; }
+#stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; background: var(--soil); }
 
-/* ===========================================
-   BASE RESET
-   =========================================== */
-* { margin: 0; padding: 0; box-sizing: border-box; }
+.slide { position: absolute; inset: 0; padding: 88px 120px; background: var(--ground); visibility: hidden; opacity: 0; }
+.slide.on { visibility: visible; opacity: 1; z-index: 1; }
+.slide.is-leaving { visibility: visible; opacity: 1; }
+.slide > * { position: relative; }
+h1, h2 { font: 400 88px/1.05 var(--display); letter-spacing: -.01em; text-wrap: balance; }
+h3 { font: 700 40px/1.2 var(--ui); letter-spacing: -.01em; }
+p { text-wrap: pretty; }
+code { font-family: var(--mono); font-size: .88em; }
+code { font-variant-ligatures: none; }
+ul, ol { list-style: none; }
+.notes { display: none; }
+.num { position: absolute; right: 48px; bottom: 32px; font: 600 24px/1 var(--ui); font-variant-numeric: tabular-nums; opacity: .6; }
 
-/* ===========================================
-   FIXED 16:9 STAGE: MANDATORY BASE STYLES
-   Include this ENTIRE file in every presentation.
-   Slides are authored at 1920×1080 and scaled as a whole.
-   =========================================== */
+/* Above ground: the sky, the hills and a paper edge, as on the site. */
+.sky { --scene: 350px; }
+.sky::before { content: ""; position: absolute; inset: 0 0 auto; height: var(--scene); background: url("img/strip-day.webp") 50% 46% / cover; }
+.sky::after { content: ""; position: absolute; left: -4px; right: -4px; top: calc(var(--scene) - 78px); height: 80px; background: var(--ground); -webkit-mask: var(--wave) center / 100% 100%; mask: var(--wave) center / 100% 100%; }
+.sky > * { z-index: 1; }
+.sky h2 { max-width: 1120px; }
 
-/* 1. Lock the browser viewport */
-html,
-body {
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    overflow: hidden;
-    background: var(--stage-bg, #000);
-}
+/* Below ground: soil, and cream text. */
+.soil { --field: var(--soil); background: var(--field); color: var(--cream); }
+.soil .num { opacity: .75; }
+/* Layers of cut paper at the foot of every underground slide. */
+.soil::before { content: ""; position: absolute; inset: auto 0 0; height: 320px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1920 320'%3E%3Cdefs%3E%3Cfilter id='b' x='-5%25' y='-30%25' width='110%25' height='160%25'%3E%3CfeGaussianBlur stdDeviation='9'/%3E%3C/filter%3E%3Cpath id='p' d='M-20 150C200 40 420 70 700 130s420 90 660 20 420-60 600 20v300H-20z'/%3E%3Cpath id='q' d='M-20 250C260 290 420 160 720 190s420 120 720 60 340-80 500-60v240H-20z'/%3E%3C/defs%3E%3Cuse href='%23p' y='-8' filter='url(%23b)' opacity='.28'/%3E%3Cuse href='%23p' opacity='.13'/%3E%3Cuse href='%23q' y='-8' filter='url(%23b)' opacity='.3'/%3E%3Cuse href='%23q' opacity='.17'/%3E%3C/svg%3E") 50% 100% / 1920px 320px no-repeat; }
+.soil > .notes { position: absolute; }
+.moss { --field: var(--moss); } .rust { --field: var(--rust); } .ochre { --field: var(--ochre); }
+.slate { --field: var(--slate); } .plum { --field: var(--plum); } .indigo { --field: var(--indigo); }
+.sub { margin-top: 20px; font-size: 36px; line-height: 1.35; max-width: 1300px; }
 
-/* 2. Full-window deck viewport */
-.deck-viewport {
-    position: fixed;
-    inset: 0;
-    overflow: hidden;
-    background: var(--stage-bg, #000);
-}
+.hollow { position: absolute; aspect-ratio: 1; background: center / cover no-repeat; }
+.sprite { position: absolute; left: 50%; top: 50%; width: 35%; aspect-ratio: 2 / 3; transform: translate(-50%, -50%) rotate(5deg); filter: drop-shadow(8px 18px 14px rgb(0 0 0 / .5)); }
+.sprite img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.qr { display: flex; align-items: center; gap: 32px; padding: 28px; background: var(--sheet); color: var(--ink); border-radius: 24px; box-shadow: var(--lift); }
+.qr svg { display: block; width: 190px; height: 190px; flex: none; color: var(--ink); }
+.qr b { display: block; font: 400 40px/1.1 var(--display); }
+.qr span { display: block; margin-top: 10px; font-size: 28px; line-height: 1.3; }
+.shot { border-radius: 18px; box-shadow: var(--lift); display: block; }
 
-/* 3. Fixed 16:9 design canvas.
-   JavaScript sets transform: translate(...) scale(...). */
-.deck-stage {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 1920px;
-    height: 1080px;
-    overflow: hidden;
-    transform-origin: 0 0;
-    background: var(--slide-bg, #fff);
-}
+/* 1 Title, 17 Close */
+.valley { background: #9FD1DD url("img/valley-day.webp") 50% 100% / cover; padding: 130px 120px; }
+.valley h1 { font-size: 190px; line-height: .95; }
+.valley .tag { margin-top: 36px; font-size: 48px; }
+.valley .by { margin-top: 18px; font-size: 34px; line-height: 1.5; }
+.valley.night { background: #20255A url("img/valley-night.webp") 50% 100% / cover; color: var(--cream); }
+.valley .qr { position: absolute; left: 120px; bottom: 80px; }
 
-/* 4. Slides stack inside the fixed stage.
-   Content must be laid out at 1920×1080, not reflowed per device. */
-.slide {
-    position: absolute;
-    inset: 0;
-    width: 1920px;
-    height: 1080px;
-    overflow: hidden;
-    display: block;
-    visibility: hidden;
-    opacity: 0;
-    pointer-events: none;
-    background: var(--slide-bg, #fff);
-}
+/* 2 Problem */
+.three { position: absolute !important; left: 120px; right: 120px; top: 450px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 72px; }
+.mock { height: 270px; margin-bottom: 40px; display: flex; flex-direction: column; justify-content: flex-end; }
+.three h3 + p { margin-top: 12px; color: var(--soft); }
+.bubble { align-self: flex-end; max-width: 88%; padding: 22px 30px; background: var(--teal); color: #fff; border-radius: 34px 34px 8px 34px; }
+.stamp { align-self: flex-end; margin-top: 12px; font-size: 26px; color: var(--soft); }
+.memo { margin-inline: 8px; height: 250px; padding: 28px 32px; background: #FFE9A8; border-radius: 10px; box-shadow: 0 14px 30px -12px rgb(60 40 0 / .4); transform: rotate(-1.2deg); }
+.memo b { display: block; font: 400 34px/1.2 var(--letter); }
+.memo p { margin-top: 14px; font: 400 30px/1.4 var(--letter); }
+.memo small { display: block; margin-top: 18px; font: 400 26px/1 var(--ui); color: #6B5310; }
+.roll { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; height: 222px; }
+.roll i { border-radius: 8px; background: var(--c); }
 
-.slide.active,
-.slide.visible {
-    visibility: visible;
-    opacity: 1;
-    pointer-events: auto;
-    z-index: 1;
-}
+/* 3 Idea */
+.idea { background: var(--soil); color: var(--cream); }
+.idea.sky::after { background: var(--soil); }
+.idea h2 { color: var(--ink); }
+.idea .three { top: 372px; gap: 40px; text-align: center; }
+.step-art { width: 400px; height: 400px; margin: -10px auto -6px; background: center / cover; -webkit-mask: radial-gradient(closest-side, #000 78%, transparent 98%); mask: radial-gradient(closest-side, #000 78%, transparent 98%); }
+.idea h3 { font: 400 48px/1.1 var(--display); }
+.idea .three p { margin: 14px auto 0; max-width: 460px; color: inherit; }
 
-/* 5. Keep media inside authored slide bounds */
-img,
-video,
-canvas,
-svg {
-    max-width: 100%;
-    max-height: 100%;
-}
+/* 4 Audience */
+.who { padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); color: var(--cream); background: var(--moss); }
+.who > h2 { position: absolute; left: 120px; top: 88px; z-index: 2; }
+.who > div { padding: 660px 64px 0; overflow: hidden; background: var(--c); }
+.who > div:first-of-type { padding-left: 120px; }
+.who .hollow { left: 50%; top: 190px; width: 520px; margin-left: -260px; -webkit-mask: radial-gradient(closest-side, #000 80%, transparent 99%); mask: radial-gradient(closest-side, #000 80%, transparent 99%); }
+.who h3, .who p { position: relative; z-index: 1; }
+.who h3 { font: 400 52px/1.1 var(--display); }
+.who p { margin-top: 16px; max-width: 480px; }
 
-/* 6. Presentation chrome stays outside the slide design system */
-.deck-controls {
-    position: fixed;
-    left: 50%;
-    bottom: 22px;
-    transform: translateX(-50%);
-    z-index: 1000;
-}
+/* 5 Features */
+.features ul { position: absolute; left: 120px; top: 410px; width: 780px; display: grid; gap: 22px; }
+.features li b { display: block; font-size: 36px; }
+.features li span { display: block; font-size: 30px; line-height: 1.35; color: var(--soft); }
+.features .wide { position: absolute; right: 90px; top: 300px; width: 900px; }
+.features .tall { position: absolute; right: 120px; bottom: 48px; width: 250px; border-radius: 32px; border: 8px solid var(--ink); }
 
-/* 7. Print one fixed-size slide per page */
+/* 6 Demo */
+.demo ol { margin-top: 56px; width: 900px; display: grid; gap: 26px; counter-reset: n; }
+.demo li { display: grid; grid-template-columns: 64px 1fr; gap: 28px; align-items: start; counter-increment: n; }
+.demo li::before { content: counter(n); width: 64px; height: 64px; border-radius: 50%; background: var(--lamp); color: var(--lamp-on); font: 400 34px/64px var(--display); text-align: center; }
+.demo li b { display: block; font-size: 36px; line-height: 1.25; }
+.demo li span { font-size: 32px; }
+.demo .hollow { right: 20px; top: -20px; width: 900px; -webkit-mask: radial-gradient(closest-side, #000 84%, transparent 99%); mask: radial-gradient(closest-side, #000 84%, transparent 99%); }
+.demo .qr { position: absolute; right: 120px; bottom: 72px; }
+
+/* 7 Architecture */
+.box { position: absolute; border-radius: 22px; padding: 26px 30px; background: var(--cream); color: var(--ink); box-shadow: 0 18px 40px -14px rgb(0 0 0 / .55); }
+.box h3 { font-size: 34px; }
+.box p { font-size: 27px; line-height: 1.3; color: var(--soft); margin-top: 6px; }
+.host { position: absolute; border-radius: 34px; background: rgb(0 0 0 / .22); padding: 26px 36px; font-weight: 600; font-size: 28px; }
+.layers { display: grid; gap: 12px; margin-top: 16px; }
+.layers div { padding: 10px 20px; border-radius: 12px; background: var(--tint); font-size: 26px; line-height: 1.28; }
+.layers b { display: block; }
+.layers .key { background: var(--lamp); }
+.wires { position: absolute !important; inset: 0; width: 1920px; height: 1080px; fill: none; stroke: var(--lamp); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.wires .out { stroke: var(--cream); stroke-dasharray: 2 14; opacity: .8; }
+.wires .run { stroke-dasharray: 14 18; animation: run 1.1s linear infinite; }
+@keyframes run { to { stroke-dashoffset: -32; } }
+.small { font-size: 30px; line-height: 1.4; }
+
+/* 8 Technologies */
+table { border-collapse: collapse; width: 100%; }
+.tech table { margin-top: 48px; }
+.tech td { padding: 25px 0; vertical-align: top; border-top: 2px solid rgb(255 246 228 / .25); font-size: 33px; line-height: 1.35; }
+.tech td:nth-child(1) { width: 300px; font: 400 38px/1.15 var(--display); }
+.tech td:nth-child(2) { width: 580px; padding-right: 48px; font-weight: 600; }
+
+/* 9 Three locks */
+.locks { margin-top: 64px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; }
+.locks h3 { font: 400 52px/1.1 var(--display); }
+.locks > div > p:not(.file) { margin-top: 18px; min-height: 240px; font-size: 36px; }
+pre { font: 400 25px/1.55 var(--mono); padding: 30px 32px; border-radius: 20px; background: #0F2A2E; color: #E8F3EE; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; font-variant-ligatures: none; }
+.locks pre { font-size: 25px; min-height: 330px; }
+pre em { font-style: normal; color: var(--lamp); font-weight: 600; }
+pre i { font-style: normal; color: #9CC3BC; }
+.file { margin: 18px 0 10px; font: 600 24px/1.2 var(--mono); }
+.locks + p { margin-top: 36px; font-size: 32px; }
+
+/* 10 Data model */
+.ent { position: absolute !important; padding: 18px 24px; border-radius: 16px; background: var(--cream); color: var(--ink); box-shadow: 0 14px 30px -12px rgb(0 0 0 / .5); }
+.ent b { font: 600 28px/1.2 var(--mono); display: block; }
+.ent span { display: block; margin-top: 6px; font-size: 25px; line-height: 1.3; color: var(--soft); }
+.ent.hub { background: var(--lamp); color: var(--lamp-on); } .ent.hub span { color: #5A3D00; }
+.links { position: absolute !important; inset: 0; width: 1920px; height: 1080px; fill: none; stroke: var(--cream); stroke-width: 4; }
+.links path { stroke-dasharray: 1; }
+.links circle { fill: var(--cream); stroke: none; }
+.lab { position: absolute !important; font-size: 27px; font-weight: 600; }
+
+/* 11 Sign-in */
+.flow { margin-top: 64px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 56px; }
+.flow li { position: relative; }
+.flow li:not(:last-child)::after { content: ""; position: absolute; right: -44px; top: 20px; width: 30px; height: 30px; border: solid var(--lamp); border-width: 6px 6px 0 0; transform: rotate(45deg) scale(.7); }
+.flow h3 { color: var(--lamp); }
+.flow p { margin-top: 10px; font-size: 32px; line-height: 1.35; }
+.grid-table { margin-top: 72px; table-layout: fixed; }
+.grid-table th:nth-child(1) { width: 320px; } .grid-table th:nth-child(3) { width: 520px; }
+.grid-table caption { text-align: left; font: 400 46px/1.2 var(--display); padding-bottom: 18px; }
+.grid-table th, .grid-table td { text-align: left; padding: 22px 0; font-size: 34px; border-top: 2px solid rgb(255 246 228 / .25); }
+.grid-table thead th { border: 0; font-weight: 600; font-size: 28px; padding: 8px 0; }
+.grid-table tbody th { font-weight: 700; }
+.yes { color: var(--lamp); font-weight: 700; } .no { opacity: .75; }
+
+/* 12 Security */
+.six { margin-top: 84px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 84px 72px; }
+.six h3 { font: 400 46px/1.15 var(--display); }
+.six p { margin-top: 16px; font-size: 36px; }
+
+/* 13 Front end */
+.split { margin-top: 60px; display: grid; grid-template-columns: 1fr 880px; gap: 88px; }
+.facts { display: grid; align-content: start; gap: 48px; }
+.facts p { font-size: 35px; }
+.facts p { margin-top: 6px; }
+
+/* 14 Tests */
+.bars { position: absolute !important; left: 120px; right: 120px; top: 372px; height: 440px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 28px; align-items: end; border-bottom: 3px solid rgb(255 246 228 / .5); }
+.bars div { height: calc(var(--v) * 2.45px); transform-origin: 50% 100%; background: rgb(255 246 228 / .5); border-radius: 10px 10px 0 0; position: relative; }
+.bars div:last-child { background: var(--lamp); }
+.bars b { position: absolute; bottom: 100%; left: 0; right: 0; padding-bottom: 8px; text-align: center; font: 400 44px/1 var(--display); }
+.axis { position: absolute !important; left: 120px; right: 120px; top: 828px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 28px; text-align: center; font-size: 27px; line-height: 1.25; }
+.axis b { display: block; }
+.total { position: absolute !important; left: 120px; right: 120px; bottom: 72px; font-size: 34px; }
+
+/* 15 Deploy */
+.hops { margin-top: 76px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 56px; }
+.hops li { position: relative; }
+.hops li:not(:last-child)::after { content: ""; position: absolute; right: -44px; top: 14px; width: 30px; height: 30px; border: solid var(--lamp); border-width: 6px 6px 0 0; transform: rotate(45deg) scale(.7); }
+.hops h3 { font: 400 44px/1.1 var(--display); }
+.hops p { margin-top: 12px; font-size: 31px; line-height: 1.35; }
+
+/* 16 How we worked, 17 Next */
+.cols { position: absolute !important; left: 120px; right: 120px; top: 420px; display: grid; grid-template-columns: 1fr 1fr; gap: 64px 110px; }
+.cols p { margin-top: 10px; color: var(--soft); font-size: 37px; }
+.cols > div > h3:not(.big) { font: 400 50px/1.1 var(--display); }
+.cols > div > h3.big { font: 400 50px/1.1 var(--display); margin-bottom: 22px; }
+.cols li { padding: 22px 0; border-top: 2px solid var(--line); }
+.cols li b { display: block; font-size: 34px; }
+.cols li span { display: block; color: var(--soft); font-size: 32px; line-height: 1.35; }
+
+/* Backup */
+.gallery { position: absolute !important; left: 120px; right: 120px; top: 400px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 48px; }
+.gallery img { width: 100%; }
+.gallery figcaption { margin-top: 22px; font-size: 30px; line-height: 1.35; }
+.errs td { padding: 15px 0; border-top: 2px solid rgb(255 246 228 / .25); font-size: 33px; }
+.errs td:first-child { width: 110px; font: 400 36px/1.2 var(--display); color: var(--lamp); }
+
+/* Controls, outside the stage */
+#bar { position: fixed; left: 0; bottom: 0; height: 4px; background: var(--lamp); z-index: 5; }
+#panel { position: fixed; inset: auto 0 0; max-height: 45vh; overflow: auto; overscroll-behavior: contain; padding: 20px 28px 28px; background: #0C1A1E; color: #E8F3EE; font: 400 20px/1.5 var(--ui); z-index: 6; }
+#panel b { color: var(--lamp); }
+#panel[hidden] { display: none; }
+
+/* The second window: notes, next slide, clock. */
+.presenter { overflow: auto; padding: 32px 40px; background: #0C1A1E; color: #E8F3EE; font: 400 28px/1.5 var(--ui); }
+.presenter header { display: flex; justify-content: space-between; gap: 24px; font-variant-numeric: tabular-nums; color: #9CC3BC; font-size: 22px; }
+.presenter h1 { margin: 18px 0; font-size: 48px; }
+.presenter .by { color: var(--lamp); font-weight: 700; }
+.presenter footer { margin-top: 32px; font-size: 22px; color: #9CC3BC; }
+
+@media (prefers-reduced-motion: reduce) { .wires .run { animation: none; } }
 @media print {
-    html,
-    body {
-        width: 1920px;
-        height: auto;
-        overflow: visible;
-        background: #fff;
-    }
-
-    .deck-viewport {
-        position: static;
-        overflow: visible;
-        background: #fff;
-    }
-
-    .deck-stage {
-        position: static;
-        width: auto;
-        height: auto;
-        transform: none !important;
-        background: none;
-    }
-
-    .slide {
-        position: relative;
-        display: block !important;
-        visibility: visible !important;
-        opacity: 1 !important;
-        pointer-events: auto !important;
-        width: 1920px;
-        height: 1080px;
-        break-after: page;
-        page-break-after: always;
-    }
-
-    .slide:last-child {
-        break-after: auto;
-        page-break-after: auto;
-    }
-
-    .deck-controls {
-        display: none !important;
-    }
-}
-
-/* 8. Reduced motion */
-@media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-        animation-duration: 0.01ms !important;
-        transition-duration: 0.2s !important;
-    }
-}
-
-
-/* ===========================================
-   SURFACES
-   .dark = night sorting office, .paper = onionskin sheet
-   =========================================== */
-.slide { font-family: var(--font-body); }
-.slide.dark { color: var(--paper);
-  background: radial-gradient(1100px 700px at 80% 35%, rgba(127,166,240,.12), transparent 60%),
-              radial-gradient(900px 600px at 5% 105%, rgba(240,90,99,.08), transparent 60%), var(--night); }
-.slide.paper { color: var(--ink);
-  background: radial-gradient(1200px 800px at 85% 10%, #fff 0, transparent 60%),
-              repeating-linear-gradient(0deg, rgba(29,39,66,.025) 0 1px, transparent 1px 6px), var(--paper); }
-.edge { position: absolute; left: 0; right: 0; top: 0; height: 12px; background: var(--stripe); z-index: 3; }
-.edge.b { top: auto; bottom: 0; }
-
-/* Deck chrome inside each slide (injected by JS) */
-.chrome { position: absolute; left: 150px; right: 150px; bottom: 44px; display: flex; justify-content: space-between; align-items: center;
-  font: 600 20px/1 var(--font-body); color: var(--soft); z-index: 2; }
-.paper .chrome { color: var(--ink-soft); }
-.chrome .mini { display: flex; align-items: center; gap: 12px; }
-.chrome .mini i { width: 22px; height: 26px; background: var(--red); outline: 3px dotted currentColor; outline-offset: -1px; }
-.chrome .pg { font: 800 26px/1 var(--font-display); }
-
-/* ===========================================
-   TYPOGRAPHY
-   =========================================== */
-.kicker { font: 600 26px/1.2 var(--font-body); color: var(--soft); }
-.paper .kicker { color: var(--ink-soft); }
-.kicker b { color: var(--red-lift); font-weight: 700; }
-.paper .kicker b { color: var(--red); }
-h1, h2, h3 { font-family: var(--font-display); font-weight: 800; letter-spacing: -.005em; }
-h2.title { font-size: 112px; line-height: .92; }
-.lede { font: 400 34px/1.42 var(--font-body); }
-.letter { font-family: var(--font-letter); font-style: italic; font-weight: 400; }
-code, .code { font-family: var(--font-code); font-size: .82em; }
-.hl-red { color: var(--red-lift); } .paper .hl-red { color: var(--red); }
-.hl-blue { color: var(--blue-lift); } .paper .hl-blue { color: var(--blue); }
-.hl-gold { color: var(--gold-lift); }
-
-/* ===========================================
-   REVEAL ANIMATIONS
-   Elements with .r fade up when their slide becomes visible.
-   Stagger with style="--d:.3s".
-   =========================================== */
-.r { opacity: 0; }
-.slide.visible .r { animation: up .85s var(--ease) var(--d, .05s) both; }
-.slide.visible .r-scale { animation-name: pop; }
-.slide.visible .r-left { animation-name: fromLeft; }
-@keyframes up { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
-@keyframes pop { from { opacity: 0; transform: scale(.86); } to { opacity: 1; transform: none; } }
-@keyframes fromLeft { from { opacity: 0; transform: translateX(-46px); } to { opacity: 1; transform: none; } }
-/* SVG stroke drawing: JS sets --len from getTotalLength() */
-.draw { stroke-dasharray: var(--len, 1000px); stroke-dashoffset: var(--len, 1000px); }
-.slide.visible .draw { animation: draw var(--dur, 1.2s) var(--ease) var(--d, .2s) forwards; }
-@keyframes draw { to { stroke-dashoffset: 0; } }
-
-/* ===========================================
-   SHARED POSTAL COMPONENTS
-   =========================================== */
-/* Perforated stamp: holes are a repeating radial gradient; .face covers the centre */
-.stamp { position: absolute; padding: 12px; background: radial-gradient(circle at 10px 10px, transparent 6.5px, #fff 7px) 0 0 / 20px 20px;
-  filter: drop-shadow(0 4px 6px rgba(7,13,28,.3)); }
-.stamp .face { width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: space-between; align-items: center; text-align: center; padding: 16px 10px 14px; }
-.face b { font: 900 46px/1 var(--font-display); }
-.face small { font: 700 21px/1 var(--font-display); }
-.postmark { color: currentColor; overflow: visible; }
-
-/* ===========================================
-   SLIDE 1: TITLE (showpiece: stamp + postmark strike)
-   =========================================== */
-.s-title .route-bg { position: absolute; inset: 0; }
-.route-bg path { stroke: rgba(163,173,196,.3); stroke-width: 3; fill: none; stroke-dasharray: 4 16; stroke-linecap: round; animation: flow 1.6s linear infinite; }
-@keyframes flow { to { stroke-dashoffset: -40; } }
-.s-title .kicker { position: absolute; left: 150px; top: 150px; }
-.s-title h1 { position: absolute; left: 140px; top: 205px; font-size: 280px; line-height: .8; font-weight: 900; }
-.s-title h1 span { display: block; }
-.s-title .tag { position: absolute; left: 150px; top: 700px; font-size: 52px; line-height: 1.2; }
-.s-title .tag::after { content: ''; display: block; height: 5px; width: 0; margin-top: 18px; background: var(--red-lift); }
-.s-title.visible .tag::after { animation: barGrow 1s var(--ease) 1.3s forwards; }
-@keyframes barGrow { to { width: 430px; } }
-.live { display: flex; align-items: center; gap: 16px; font: 600 30px/1 var(--font-body); color: var(--blue-lift); }
-.live i { width: 14px; height: 14px; border-radius: 50%; background: var(--gold-lift); animation: pulse 2s ease-out infinite; }
-@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(242,190,85,.6); } 100% { box-shadow: 0 0 0 18px rgba(242,190,85,0); } }
-.s-title .live { position: absolute; left: 150px; top: 860px; }
-
-.env { position: absolute; background: var(--sheet); border: 20px solid transparent; border-image: var(--stripe) 20; box-shadow: 0 2px 0 rgba(0,0,0,.2), 0 40px 80px -30px rgba(0,0,0,.7); }
-.s-title .env { left: 1080px; top: 250px; width: 720px; height: 540px; transform: rotate(-3deg); opacity: 0; }
-.s-title.visible .env { animation: envIn 1s var(--ease) .2s forwards, thud .28s ease 1.8s; }
-@keyframes envIn { from { opacity: 0; transform: translate(140px, 30px) rotate(5deg); } to { opacity: 1; transform: rotate(-3deg); } }
-@keyframes thud { 50% { transform: rotate(-3deg) translateY(6px) scale(.994); } }
-.via { position: absolute; left: 36px; top: 34px; padding: 10px 18px 8px; border: 3px solid var(--blue); color: var(--blue); font: 800 30px/1 var(--font-display); }
-.addr { position: absolute; left: 60px; top: 300px; width: 420px; color: var(--ink); font: italic 400 34px/58px var(--font-letter);
-  background: repeating-linear-gradient(transparent 0 57px, var(--rule) 57px 58px); }
-.s-title .stamp { right: 36px; top: 28px; width: 200px; height: 240px; transform: rotate(4deg); opacity: 0; }
-.s-title.visible .stamp { animation: stampIn .55s cubic-bezier(.3,1.6,.5,1) 1s forwards; }
-@keyframes stampIn { from { opacity: 0; transform: rotate(14deg) scale(1.7); } to { opacity: 1; transform: rotate(4deg) scale(1); } }
-.s-title .stamp .face { background: var(--red); color: var(--paper); }
-.s-title .mark { position: absolute; left: 250px; top: 40px; width: 420px; height: 250px; color: var(--ink); }
-.mark .ring { opacity: 0; transform-origin: 125px 125px; }
-.slide.visible .mark .ring { animation: strike .5s cubic-bezier(.2,.9,.3,1.2) 1.65s forwards; }
-@keyframes strike { 0% { opacity: 0; transform: scale(1.4) rotate(-16deg); } 60% { opacity: .95; transform: scale(.95) rotate(-8deg); } 100% { opacity: .9; transform: scale(1) rotate(-9deg); } }
-.mark .wave { stroke-dasharray: 240; stroke-dashoffset: 240; }
-.slide.visible .mark .wave { animation: wave .6s ease-out forwards; }
-.slide.visible .mark .wave:nth-of-type(1) { animation-delay: 2s; }
-.slide.visible .mark .wave:nth-of-type(2) { animation-delay: 2.08s; }
-.slide.visible .mark .wave:nth-of-type(3) { animation-delay: 2.16s; }
-.slide.visible .mark .wave:nth-of-type(4) { animation-delay: 2.24s; }
-@keyframes wave { to { stroke-dashoffset: 0; } }
-
-/* ===========================================
-   SLIDE 2: HOOK
-   =========================================== */
-.s-hook .kicker { position: absolute; left: 150px; top: 170px; }
-.s-hook h2 { position: absolute; left: 146px; top: 225px; font-size: 168px; line-height: .86; width: 800px; }
-.s-hook .lede { position: absolute; left: 150px; top: 590px; width: 780px; font-size: 38px; color: var(--ink); }
-.s-hook .stamps { position: absolute; left: 1010px; top: 150px; width: 780px; height: 400px; }
-.s-hook .stamp { width: 176px; height: 220px; top: 70px; }
-.s-hook .stamp .face { color: var(--paper); }
-.s-hook .stamp svg { width: 78px; height: 78px; }
-.s-hook .st1 { left: 0; transform: rotate(-6deg); } .s-hook .st1 .face { background: var(--blue); }
-.s-hook .st2 { left: 196px; top: 40px; transform: rotate(3deg); } .s-hook .st2 .face { background: var(--red); }
-.s-hook .st3 { left: 392px; top: 84px; transform: rotate(-2deg); } .s-hook .st3 .face { background: var(--ink); }
-.s-hook .st4 { left: 588px; top: 50px; transform: rotate(5deg); } .s-hook .st4 .face { background: var(--gold); color: var(--ink); }
-.slide.visible .stamps .stamp { animation: drop .6s cubic-bezier(.3,1.5,.5,1) var(--d) both; }
-@keyframes drop { from { opacity: 0; translate: 0 -80px; scale: 1.25; } to { opacity: 1; translate: 0 0; scale: 1; } }
-.qr-card { position: absolute; background: var(--sheet); box-shadow: var(--lift); display: flex; gap: 40px; align-items: center; padding: 34px 40px; border-left: 12px solid transparent; border-image: var(--stripe) 12; }
-.qr { width: 200px; height: 200px; color: var(--ink); flex: none; }
-.qr svg { width: 100%; height: 100%; display: block; }
-.qr-card h3 { font-size: 64px; line-height: 1; color: var(--ink); }
-.qr-card p { font: 600 27px/1.35 var(--font-body); color: var(--blue); margin-top: 12px; }
-.qr-card p:first-of-type { white-space: nowrap; font-size: 25px; }
-.qr-card p + p { color: var(--ink-soft); font-weight: 400; font-size: 25px; }
-.s-hook .qr-card { left: 1010px; top: 560px; width: 780px; height: 330px; }
-
-/* ===========================================
-   SLIDES 3-9: JOURNEY STAGES (built by JS from STAGES)
-   =========================================== */
-.journey-route { position: absolute; left: 150px; top: 64px; width: 1620px; height: 110px; overflow: visible; }
-.journey-route text { font: 700 24px var(--font-display); fill: var(--soft); }
-.journey-route .on text, .journey-route text.on { fill: var(--paper); }
-.stage-pm { position: absolute; left: 150px; top: 230px; width: 230px; height: 230px; color: var(--paper); }
-.stage-pm .ring { transform-origin: 115px 115px; }
-.slide.visible .stage-pm .ring { animation: strikeS .55s cubic-bezier(.2,.9,.3,1.2) .35s both; }
-@keyframes strikeS { 0% { opacity: 0; transform: scale(1.45) rotate(-20deg); } 60% { opacity: 1; transform: scale(.95) rotate(-7deg); } 100% { opacity: .95; transform: rotate(-8deg); } }
-.stage-head { position: absolute; left: 430px; top: 240px; width: 640px; }
-.stage-head h2 { font-size: 100px; line-height: .92; margin-top: 14px; }
-.rows { position: absolute; left: 150px; top: 520px; width: 900px; display: grid; gap: 30px; }
-.row { display: grid; grid-template-columns: 170px 1fr; align-items: baseline; }
-.row .lbl { font: 800 34px/1 var(--font-display); }
-.row:nth-child(1) .lbl { color: var(--red-lift); }
-.row:nth-child(2) .lbl { color: var(--blue-lift); }
-.row:nth-child(3) .lbl { color: var(--gold-lift); }
-.row .txt { font: 400 30px/1.36 var(--font-body); }
-/* Counters sit 40px+ above the bottom .chrome (chrome top is about y 1010) */
-.counters { position: absolute; left: 150px; top: 868px; display: flex; gap: 54px; align-items: flex-end; }
-.counters .asof { font: 600 20px/1.2 var(--font-body); color: var(--gold-lift); padding-bottom: 2px; max-width: 150px; }
-.counters div { display: flex; flex-direction: column; gap: 6px; }
-.counters .count { font: 800 62px/1 var(--font-display); }
-.counters span:last-child { font: 500 21px/1 var(--font-body); color: var(--soft); }
-.stack { position: absolute; left: 1150px; top: 230px; width: 620px; height: 780px; display: flex; flex-direction: column-reverse; gap: 14px; }
-.layer { position: relative; height: 98px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 26px 0 34px; }
-.layer .ln { font: 800 34px/1 var(--font-display); }
-.layer .ls { font: 400 20px/1.2 var(--font-body); margin-top: 6px; }
-.layer .ld { font: 800 26px/1 var(--font-display); }
-.layer.done { background: var(--night-2); color: rgba(238,242,247,.78); box-shadow: inset 4px 0 0 var(--blue-lift); }
-.layer.done .ls, .layer.done .ld { color: var(--soft); }
-.layer.now { background: var(--sheet); color: var(--ink); box-shadow: 0 20px 40px -20px rgba(0,0,0,.8); }
-.layer.now::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 16px; background: var(--stripe); }
-.layer.now .ls { color: var(--ink-soft); } .layer.now .ld { color: var(--red); }
-.slide.visible .layer.now { animation: layerIn .7s cubic-bezier(.3,1.35,.5,1) .55s both; }
-@keyframes layerIn { from { opacity: 0; transform: translateY(-70px) scale(1.06) rotate(-1.5deg); } to { opacity: 1; transform: none; } }
-.layer.ghost { border: 2px dashed rgba(163,173,196,.22); }
-
-/* ===========================================
-   SLIDE 10: GROWTH COUNTERS + MINI BAR CHARTS
-   =========================================== */
-.s-growth .kicker { position: absolute; left: 150px; top: 120px; }
-.s-growth h2 { position: absolute; left: 146px; top: 160px; }
-.tiles { position: absolute; left: 150px; top: 360px; width: 1620px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; }
-.tile { background: var(--sheet); box-shadow: var(--lift); padding: 34px 34px 28px; height: 470px; display: flex; flex-direction: column; }
-.tile .count { font: 900 124px/1 var(--font-display); color: var(--ink); }
-.tile .what { font: 600 28px/1.2 var(--font-body); margin-top: 6px; }
-.tile .sub { font: 400 21px/1.3 var(--font-body); color: var(--ink-soft); margin-top: 6px; }
-.bars { margin-top: auto; height: 150px; display: flex; align-items: flex-end; gap: 6px; border-bottom: 2px solid var(--rule); }
-.bars i { flex: 1; background: var(--ink); border-radius: 4px 4px 0 0; height: 0; min-height: 2px; transition: height .9s var(--ease); }
-.bars i:last-child { background: var(--red); }
-.slide.visible .bars i { height: var(--h); }
-.axis { display: flex; justify-content: space-between; font: 500 19px/1 var(--font-body); color: var(--ink-soft); margin-top: 10px; }
-.s-growth .foot { position: absolute; left: 150px; top: 880px; width: 1620px; font: 400 22px/1.4 var(--font-body); color: var(--ink-soft); }
-
-/* ===========================================
-   SLIDE 11: ARCHITECTURE (inline SVG, animated request flow)
-   =========================================== */
-.diagram { position: absolute; inset: 0; width: 1920px; height: 1080px; }
-.s-arch .head, .s-er .head, .s-auth .head, .s-seal .head, .s-sec .head, .s-deploy .head, .s-proc .head, .s-road .head, .s-feat .head { position: absolute; left: 150px; top: 84px; width: 1620px; }
-.head h2 { margin-top: 10px; }
-.box rect { fill: var(--night-2); stroke: rgba(163,173,196,.4); stroke-width: 2; }
-.box .t { font: 800 34px var(--font-display); fill: var(--paper); }
-.box .s { font: 400 20px var(--font-body); fill: var(--soft); }
-.box.hot rect { fill: var(--sheet); stroke: none; } .box.hot .t { fill: var(--ink); } .box.hot .s { fill: var(--ink-soft); }
-.frame { fill: none; stroke: rgba(163,173,196,.35); stroke-width: 2; stroke-dasharray: 8 8; }
-.frame-label { font: 700 24px var(--font-display); fill: var(--soft); }
-.wire { fill: none; stroke: rgba(163,173,196,.35); stroke-width: 3; }
-.wire.dot { stroke-dasharray: 3 9; stroke-linecap: round; }
-/* Browser-to-Wikipedia call: gold and long-dashed so it never reads as server traffic */
-.wire.ext-browser { stroke: var(--gold-lift); stroke-width: 4; stroke-dasharray: 14 8; }
-.slide.visible .wire.ext-browser { animation: flowDown 1s linear infinite; }
-@keyframes flowDown { to { stroke-dashoffset: -44; } }
-.wire-label { font: 600 19px var(--font-body); fill: var(--soft); }
-.wire-label.browser { fill: var(--gold-lift); }
-.box.ext rect { stroke: var(--gold-lift); stroke-dasharray: 10 6; }
-.packet { fill: none; stroke-width: 9; stroke-linecap: round; stroke-dasharray: 46px var(--len, 3000px); stroke-dashoffset: 46px; opacity: 0; }
-.packet.req { stroke: var(--red-lift); filter: drop-shadow(0 0 8px rgba(240,90,99,.8)); }
-.packet.res { stroke: var(--blue-lift); filter: drop-shadow(0 0 8px rgba(127,166,240,.8)); }
-.slide.visible .packet.req { animation: travel 3.6s cubic-bezier(.45,0,.55,1) 1s infinite; }
-.slide.visible .packet.res { animation: travelBack 2.4s cubic-bezier(.45,0,.55,1) 3.2s infinite; }
-@keyframes travel { 0% { opacity: 1; stroke-dashoffset: 46px; } 70% { opacity: 1; stroke-dashoffset: calc(-1 * var(--len, 3000px)); } 71%, 100% { opacity: 0; stroke-dashoffset: calc(-1 * var(--len, 3000px)); } }
-@keyframes travelBack { 0% { opacity: 1; stroke-dashoffset: 46px; } 60% { opacity: 1; stroke-dashoffset: calc(-1 * var(--len, 3000px)); } 61%, 100% { opacity: 0; stroke-dashoffset: calc(-1 * var(--len, 3000px)); } }
-.legend-arch { position: absolute; right: 150px; top: 120px; display: flex; gap: 34px; font: 600 22px/1 var(--font-body); color: var(--soft); }
-.legend-arch span { display: flex; align-items: center; gap: 10px; }
-.legend-arch i { width: 34px; height: 8px; border-radius: 4px; }
-
-/* ===========================================
-   SLIDE 12: DATA MODEL (ER)
-   =========================================== */
-.ent { position: absolute; width: 330px; background: var(--sheet); box-shadow: var(--lift); padding: 18px 22px 16px; border-top: 6px solid var(--blue); }
-.ent h3 { font: 800 34px/1 var(--font-display); color: var(--ink); }
-.ent p { font: 400 19px/1.35 var(--font-body); color: var(--ink-soft); margin-top: 6px; }
-.ent p code { color: var(--ink); font-size: 17px; }
-.ent.hub { border-top-color: var(--red); width: 380px; }
-.ent.hub h3 { font-size: 46px; }
-.ent .seal-tag { display: inline-block; margin-top: 12px; padding: 8px 12px; border: 3px solid var(--red); color: var(--red); font: 500 17px/1.35 var(--font-code); transform: rotate(-2deg); }
-.ent .seal-tag b { font: 800 24px/1 var(--font-display); display: block; margin-bottom: 4px; }
-.er-wrap { position: absolute; inset: 0; transform: translateX(80px); }
-.er-lines path { fill: none; stroke: var(--ink-soft); stroke-width: 2.5; opacity: .7; }
-.er-lines circle { fill: var(--ink-soft); }
-.er-lines path.owner { stroke: var(--red); stroke-width: 4; opacity: 1; }
-.er-lines .many circle { fill: var(--ink); }
-.er-lines .many .own-dot { fill: var(--red); }
-.er-tag { position: absolute; padding: 5px 12px 6px; background: var(--paper); border: 2px solid var(--red); color: var(--red); font: 700 19px/1 var(--font-body); white-space: nowrap; }
-.ent .card { position: absolute; right: 14px; top: -17px; padding: 5px 9px 6px; background: var(--blue); color: var(--paper); font: 700 17px/1 var(--font-body); }
-.er-key { position: absolute; left: 1420px; top: 860px; width: 300px; display: grid; gap: 10px; font: 400 19px/1.3 var(--font-body); color: var(--ink-soft); }
-.er-key span { display: flex; align-items: center; gap: 10px; }
-.er-key b { font: 700 18px/1 var(--font-body); color: var(--ink); min-width: 44px; }
-.er-key .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--ink); margin: 0 16px 0 16px; flex: none; }
-.s-er .key-unused { position: absolute; left: 1490px; top: 300px; width: 280px; font: 400 21px/1.45 var(--font-body); color: var(--ink-soft); }
-.s-er .key b { display: block; font: 800 30px/1.1 var(--font-display); color: var(--ink); margin-bottom: 8px; }
-
-/* ===========================================
-   SLIDE 13: THE SEAL GUARANTEE
-   =========================================== */
-.rings { position: absolute; left: 110px; top: 260px; width: 720px; height: 720px; }
-.rings .lab { font: 800 30px var(--font-display); letter-spacing: 2px; }
-.layers3 { position: absolute; left: 900px; top: 300px; width: 870px; display: grid; gap: 34px; }
-.l3 { display: grid; grid-template-columns: 74px 1fr; gap: 24px; align-items: start; }
-.l3 .n { width: 74px; height: 74px; border-radius: 50%; border: 3px solid currentColor; display: grid; place-items: center; font: 800 36px/1 var(--font-display); }
-.l3 h3 { font-size: 44px; line-height: 1; }
-.l3 p { font: 400 26px/1.4 var(--font-body); color: #D5DBE8; margin-top: 8px; }
-.proof { position: absolute; left: 900px; top: 850px; width: 870px; font: 500 22px/1.5 var(--font-body); color: var(--soft); display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: baseline; }
-.proof code { color: var(--paper); background: var(--night-3); padding: 2px 8px; border-radius: 4px; white-space: nowrap; }
-
-/* ===========================================
-   SLIDE 14: SECURITY (a sheet of stamps)
-   =========================================== */
-.sheet6 { position: absolute; left: 150px; top: 330px; width: 1620px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px 40px; }
-.sec { position: relative; height: 250px; padding: 12px; background: radial-gradient(circle at 10px 10px, transparent 6.5px, #fff 7px) 0 0 / 20px 20px; filter: drop-shadow(0 6px 10px rgba(29,39,66,.14)); }
-.sec .face { height: 100%; background: var(--sheet); border: 2px solid var(--rule); padding: 24px 30px; display: flex; flex-direction: column; }
-.sec h3 { font-size: 58px; line-height: 1; color: var(--ink); display: flex; justify-content: space-between; align-items: baseline; }
-.sec h3 small { font: 800 26px/1 var(--font-display); color: var(--red); }
-.sec p { font: 400 24px/1.38 var(--font-body); color: var(--ink-soft); margin-top: auto; }
-.s-sec .strip { position: absolute; left: 150px; top: 920px; width: 1620px; font: 500 24px/1.4 var(--font-body); color: var(--ink); display: flex; gap: 18px; align-items: center; }
-.s-sec .strip i { flex: none; width: 54px; height: 12px; background: var(--stripe); }
-
-/* ===========================================
-   SLIDE 15: FRONT-END AUTH (token route + error envelope)
-   =========================================== */
-.flow { position: absolute; left: 150px; top: 290px; width: 1620px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 40px; }
-.flow-node { text-align: center; display: flex; flex-direction: column; align-items: center; }
-.flow-node .fn { width: 124px; height: 124px; border-radius: 50%; display: grid; place-items: center; background: var(--night); border: 4px solid var(--blue-lift); color: var(--blue-lift);
-  font: 900 54px/1 var(--font-display); box-shadow: 0 0 0 8px var(--night), inset 0 0 0 7px var(--night), inset 0 0 0 9px rgba(127,166,240,.5); position: relative; z-index: 1; }
-.flow-node.bad .fn { border-color: var(--red-lift); color: var(--red-lift); font-size: 46px; box-shadow: 0 0 0 8px var(--night), inset 0 0 0 7px var(--night), inset 0 0 0 9px rgba(240,90,99,.5); }
-.flow-node h3 { font-size: 44px; line-height: 1; margin-top: 22px; }
-.flow-node p { font: 400 23px/1.35 var(--font-body); color: #D5DBE8; margin-top: 10px; max-width: 280px; }
-.flow-node p b { font-weight: 700; color: var(--paper); }
-.flow-node code { margin-top: 12px; font-size: 19px; color: var(--gold-lift); background: var(--night-3); padding: 4px 10px; border-radius: 4px; white-space: nowrap; }
-.auth-lines .loop { fill: none; stroke: var(--red-lift); stroke-width: 3; }
-.auth-lines .loop-head { fill: none; stroke: var(--red-lift); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.slide.visible.s-auth .packet.req { animation-duration: 3s; }
-.loop-label { position: absolute; left: 150px; top: 686px; width: 1620px; text-align: center; font: 500 23px/1.3 var(--font-body); color: var(--soft); }
-.loop-label code { color: var(--red-lift); }
-.envelope { position: absolute; left: 150px; top: 752px; width: 640px; height: 228px; background: #070D1C; border: 0 solid transparent; border-left-width: 10px; border-image: var(--stripe) 10; padding: 16px 28px; box-shadow: inset 0 0 0 1px rgba(163,173,196,.25); }
-.envelope .env-k { font: 800 26px/1 var(--font-display); color: var(--paper); margin-bottom: 8px; }
-.envelope pre { font: 500 21px/1.45 var(--font-code); color: #D5DBE8; }
-.envelope .c { color: var(--soft); } .envelope .s { color: #8FD6A8; }
-.chips { position: absolute; left: 840px; top: 752px; width: 930px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
-.chip { height: 104px; padding: 14px 18px; background: var(--night-2); border: 2px solid rgba(163,173,196,.3); display: flex; flex-direction: column; justify-content: space-between; }
-.chip b { font: 900 48px/1 var(--font-display); color: var(--paper); }
-.chip span { font: 500 17px/1 var(--font-code); color: var(--soft); white-space: nowrap; }
-.chip:nth-child(2) { border-color: var(--red-lift); } .chip:nth-child(2) b { color: var(--red-lift); }
-
-/* ===========================================
-   SLIDES 16-19: FEATURE SHOWCASE (screenshot slots)
-   A slot shows img/<name>.png when present; otherwise a
-   CSS-drawn page placeholder. JS toggles .missing.
-   =========================================== */
-.shot { position: absolute; background: var(--sheet); box-shadow: 0 2px 0 rgba(29,39,66,.1), 0 30px 60px -30px rgba(29,39,66,.55); overflow: hidden; }
-/* Desktop frame: a 30px browser bar above a 1280x800 (16:10) image area */
-.shot.desk { border-radius: 10px; border: 1px solid var(--rule); }
-.shot.desk::after { content: attr(data-url); position: absolute; top: 6px; left: 19%; right: 19%; height: 18px; border-radius: 9px; background: var(--sheet); border: 1px solid var(--rule);
-  font: 500 11px/16px var(--font-body); color: var(--ink-soft); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.shot.desk::before { content: ''; display: block; height: 30px; background: #E3E8F0; border-bottom: 1px solid var(--rule);
-  background-image: radial-gradient(circle at 20px 15px, var(--red) 5px, transparent 5.5px), radial-gradient(circle at 38px 15px, var(--gold) 5px, transparent 5.5px), radial-gradient(circle at 56px 15px, var(--blue) 5px, transparent 5.5px); }
-/* Phone frame: a bezel around a 375x812 image area, with a speaker notch */
-.shot.phone { border-radius: 44px; border: 12px solid var(--ink); }
-.shot.phone::after { content: ''; position: absolute; top: 8px; left: 50%; width: 32%; height: 22px; margin-left: -16%; border-radius: 11px; background: var(--ink); z-index: 2; }
-/* The image keeps its slot size even when missing, so the frame never collapses */
-.shot img { display: block; width: 100%; height: auto; aspect-ratio: 1280 / 800; object-fit: cover; object-position: top center; max-width: none; max-height: none; }
-.shot.phone img { aspect-ratio: 375 / 812; }
-.shot .ph { display: none; position: absolute; left: 0; right: 0; bottom: 0; top: 30px; padding: 7% 8%; flex-direction: column; gap: 5%;
-  background: repeating-linear-gradient(-45deg, transparent 0 18px, rgba(29,39,66,.025) 18px 36px), var(--paper); }
-.shot.phone .ph { top: 0; padding: 22% 9% 10%; }
-.shot.missing img { visibility: hidden; }
-.shot.missing .ph { display: flex; }
-.ph .pt { font: 800 52px/1 var(--font-display); color: var(--ink); }
-.shot.phone .ph .pt { font-size: 40px; }
-.ph .pl { height: 14px; width: 60%; background: var(--rule); border-radius: 7px; }
-.ph .pl.short { width: 36%; }
-.ph .pcards { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 5%; }
-.shot.phone .ph .pcards { grid-template-columns: 1fr; }
-.ph .pcards span { background: var(--sheet); border: 2px solid var(--rule); position: relative; }
-.ph .pcards span::after { content: ''; position: absolute; right: 10%; top: 12%; width: 22%; aspect-ratio: 4/5; background: var(--red); opacity: .85; }
-.ph .pcards span:nth-child(2)::after { background: var(--blue); }
-.ph .pcards span:nth-child(3)::after { background: var(--gold); }
-.cap { position: absolute; font: 500 22px/1.35 var(--font-body); color: var(--ink-soft); }
-.cap b { font: 800 28px/1 var(--font-display); color: var(--ink); display: block; margin-bottom: 4px; }
-.feat-text { position: absolute; left: 150px; top: 250px; width: 560px; }
-.feat-text .lede { font-size: 32px; margin-top: 26px; color: var(--ink); }
-.delights { list-style: none; margin-top: 40px; display: grid; gap: 24px; }
-.delights li { font: 400 26px/1.38 var(--font-body); color: var(--ink); padding-left: 46px; position: relative; }
-.delights li::before { content: ''; position: absolute; left: 0; top: 4px; width: 26px; height: 30px; background: var(--red); outline: 3px dotted var(--paper); outline-offset: -2px; transform: rotate(-4deg); }
-.delights li:nth-child(2)::before { background: var(--blue); }
-.delights li:nth-child(3)::before { background: var(--gold); }
-.chev { position: absolute; width: 60px; height: 26px; background: var(--stripe); clip-path: polygon(0 0, 70% 0, 100% 50%, 70% 100%, 0 100%, 30% 50%); }
-.pm-deco { position: absolute; width: 200px; height: 200px; color: var(--red); opacity: .85; pointer-events: none; }
-
-/* ===========================================
-   SLIDE 20: DEPLOY PATH
-   =========================================== */
-.hops { position: absolute; left: 150px; top: 300px; width: 1620px; height: 300px; }
-.hop { position: absolute; top: 0; width: 220px; text-align: center; }
-.hop .disc { width: 170px; height: 170px; margin: 0 auto; border-radius: 50%; border: 4px solid var(--paper); display: grid; place-items: center; position: relative; background: var(--night); }
-.hop .disc::after { content: ''; position: absolute; inset: 9px; border-radius: 50%; border: 2px solid rgba(238,242,247,.5); }
-.hop .disc b { font: 800 36px/1 var(--font-display); }
-.hop.live-hop .disc { border-color: var(--gold-lift); color: var(--gold-lift); }
-.hop p { font: 400 22px/1.35 var(--font-body); color: #D5DBE8; margin-top: 20px; }
-.slide.visible .hop { animation: pop .6s cubic-bezier(.3,1.4,.5,1) var(--d) both; }
-.term { position: absolute; left: 150px; top: 640px; width: 900px; background: #070D1C; border: 1px solid rgba(163,173,196,.25); border-radius: 12px; padding: 30px 36px; font: 500 25px/1.7 var(--font-code); color: #D5DBE8; box-shadow: 0 30px 60px -30px #000; }
-.term .p { color: var(--gold-lift); } .term .c { color: var(--soft); } .term .ok { color: #8FD6A8; }
-.facts { position: absolute; left: 1110px; top: 636px; width: 680px; display: grid; gap: 16px; }
-.facts p { font: 400 24px/1.36 var(--font-body); padding-left: 36px; position: relative; }
-.facts code { color: var(--gold-lift); white-space: nowrap; }
-.facts p::before { content: ''; position: absolute; left: 0; top: 8px; width: 16px; height: 16px; border-radius: 50%; border: 3px solid var(--blue-lift); }
-.facts b { font-weight: 700; }
-
-/* ===========================================
-   SLIDE 21: PROCESS
-   =========================================== */
-.steps { position: absolute; left: 150px; top: 330px; width: 1620px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 36px; }
-.step { background: var(--sheet); box-shadow: var(--lift); padding: 30px 30px; height: 370px; position: relative; display: flex; flex-direction: column; }
-.step .n { font: 900 96px/1 var(--font-display); color: var(--rule); }
-.step h3 { font-size: 44px; line-height: 1; margin-top: 14px; color: var(--ink); }
-.step p { font: 400 24px/1.42 var(--font-body); color: var(--ink-soft); margin-top: 16px; }
-.step::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: var(--stripe); }
-.s-proc .quote { position: absolute; left: 150px; top: 760px; width: 1560px; font-size: 38px; line-height: 1.35; color: var(--ink); }
-.s-proc .own { position: absolute; left: 150px; top: 900px; width: 1620px; display: flex; flex-wrap: wrap; gap: 10px 34px; align-items: baseline; font: 500 24px/1.3 var(--font-body); color: var(--ink-soft); }
-.s-proc .own b { font: 800 28px/1 var(--font-display); color: var(--red); }
-.s-proc .own span { border-bottom: 2px dashed var(--rule); padding-bottom: 2px; }
-
-/* ===========================================
-   SLIDE 22: ROADMAP (stamps not yet issued)
-   =========================================== */
-.future { position: absolute; left: 150px; top: 330px; width: 1620px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; }
-.fstamp { height: 520px; padding: 12px; background: radial-gradient(circle at 10px 10px, transparent 6.5px, rgba(255,255,255,.9) 7px) 0 0 / 20px 20px; position: relative; }
-.fstamp .face { height: 100%; border: 3px dashed var(--rule); background: var(--sheet); padding: 32px 28px; display: flex; flex-direction: column; }
-.fstamp svg { width: 96px; height: 96px; color: var(--ink); }
-.fstamp h3 { font-size: 50px; line-height: .98; margin-top: 26px; color: var(--ink); }
-.fstamp p { font: 400 25px/1.4 var(--font-body); color: var(--ink-soft); margin-top: 16px; }
-.fstamp .issue { margin-top: auto; font: 800 24px/1 var(--font-display); color: var(--blue); }
-.slide.visible .fstamp { animation: drop .65s cubic-bezier(.3,1.4,.5,1) var(--d) both; }
-
-/* ===========================================
-   SLIDE 23: CLOSE (envelope opens, letter rises)
-   =========================================== */
-.s-close .kicker { position: absolute; left: 150px; top: 220px; }
-.s-close h1 { position: absolute; left: 140px; top: 270px; font-size: 230px; line-height: .84; font-weight: 900; }
-.s-close .qr-card { left: 150px; top: 720px; width: 820px; height: 250px; padding: 26px 34px; gap: 32px; }
-.s-close .qr { width: 196px; height: 196px; }
-.big-env { position: absolute; left: 1100px; top: 470px; width: 680px; height: 430px; perspective: 1600px; }
-.big-env .back { position: absolute; inset: 0; background: #DCE3EE; }
-.big-env .letter-sheet { position: absolute; left: 40px; right: 40px; top: 30px; height: 380px; background: var(--sheet); padding: 40px 44px; color: var(--ink); z-index: 2; box-shadow: 0 -10px 30px -12px rgba(0,0,0,.4); }
-.letter-sheet .dear { font-size: 34px; }
-.letter-sheet strong { display: block; font: 900 112px/.9 var(--font-display); margin: 18px 0 10px; }
-.letter-sheet .sig { font-size: 30px; color: var(--ink-soft); }
-.big-env .front { position: absolute; inset: 0; z-index: 3; background: var(--sheet); clip-path: polygon(0 0, 50% 58%, 100% 0, 100% 100%, 0 100%); border: 18px solid transparent; border-image: var(--stripe) 18; }
-.big-env .flap { position: absolute; left: 0; right: 0; top: 0; height: 62%; z-index: 4; transform-origin: top center; background: #E4EAF3; clip-path: polygon(0 0, 100% 0, 50% 100%); }
-.big-env .wax { position: absolute; left: 50%; top: 56%; width: 92px; height: 92px; margin: -46px 0 0 -46px; border-radius: 50%; background: var(--red); z-index: 5; display: grid; place-items: center; color: var(--paper); font: 900 34px/1 var(--font-display); box-shadow: 0 4px 10px rgba(0,0,0,.35); }
-.s-close.visible .wax { animation: waxOff .45s ease-in 1s forwards; }
-.s-close.visible .flap { animation: flapOpen .9s cubic-bezier(.5,0,.3,1) 1.3s forwards; }
-.s-close.visible .letter-sheet { animation: rise 1s var(--ease) 2.1s forwards; }
-@keyframes waxOff { to { transform: translateY(40px) rotate(40deg) scale(.6); opacity: 0; } }
-@keyframes flapOpen { 0% { transform: rotateX(0); z-index: 4; } 49% { z-index: 4; } 50% { transform: rotateX(90deg); z-index: 1; } 100% { transform: rotateX(178deg); z-index: 1; } }
-@keyframes rise { to { transform: translateY(-330px); } }
-
-/* ===========================================
-   PRESENTER UI (outside the stage)
-   Progress bar, counter, notes overlay, edit toggle.
-   =========================================== */
-.progress { position: fixed; left: 0; top: 0; height: 5px; width: 100%; z-index: 900; background: rgba(255,255,255,.06); }
-.progress i { display: block; height: 100%; width: 0; background: var(--stripe); background-size: 90px 90px; transition: width .5s var(--ease); }
-.deck-controls { display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 999px; background: rgba(7,13,28,.72); color: var(--paper); font: 600 14px/1 var(--font-body); opacity: .0; transition: opacity .3s; left: auto; right: 18px; transform: none; bottom: 14px; }
-body:hover .deck-controls, .deck-controls:focus-within { opacity: 1; }
-.deck-controls button { all: unset; cursor: pointer; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; font-size: 16px; }
-.deck-controls button:hover, .deck-controls button:focus-visible { background: rgba(255,255,255,.14); }
-.deck-controls output { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
-.notes-panel { position: fixed; left: 50%; bottom: 64px; transform: translate(-50%, 20px); width: min(880px, calc(100vw - 32px)); max-height: 42vh; overflow: auto; z-index: 950;
-  background: rgba(251,252,254,.97); color: var(--ink); border-left: 8px solid var(--red); border-radius: 8px; padding: 18px 22px; font: 400 17px/1.55 var(--font-body);
-  box-shadow: 0 20px 50px -20px rgba(0,0,0,.6); opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; }
-.notes-panel.open { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
-.notes-panel h4 { font: 800 20px/1 var(--font-display); margin-bottom: 8px; color: var(--red); }
-.edit-hotzone { position: fixed; top: 0; left: 0; width: 80px; height: 80px; z-index: 10000; cursor: pointer; }
-.edit-toggle { position: fixed; top: 16px; left: 16px; z-index: 10001; opacity: 0; pointer-events: none; transition: opacity .3s ease;
-  border: 0; border-radius: 999px; padding: 10px 16px; background: var(--red); color: #fff; font: 700 14px/1 var(--font-body); cursor: pointer; }
-.edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
-body.editing [contenteditable="true"] { outline: 2px dashed rgba(127,166,240,.8); outline-offset: 4px; cursor: text; }
-.toast { position: fixed; left: 50%; top: 22px; transform: translateX(-50%); z-index: 10002; background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 999px; font: 600 14px/1 var(--font-body); opacity: 0; transition: opacity .3s; pointer-events: none; }
-.toast.show { opacity: 1; }
-
-/* Reduced motion: show final states, keep the stage still */
-@media (prefers-reduced-motion: reduce) {
-  .route-bg path, .live i { animation: none !important; }
-  .packet { display: none; }
-  .wire.ext-browser { animation: none !important; }
-}
-/* Print: every slide shows its final state */
-@media print {
-  .r, .s-title .env, .s-title .stamp, .mark .ring, .layer.now, .hop, .fstamp, .stamps .stamp { opacity: 1 !important; animation: none !important; transform: none; }
-  .draw, .mark .wave { stroke-dashoffset: 0 !important; animation: none !important; }
-  .progress, .notes-panel, .edit-hotzone, .edit-toggle, .toast { display: none !important; }
+  @page { size: 1920px 1080px; margin: 0; }
+  html, body { height: auto; overflow: visible; background: none; }
+  #stage { position: static; height: auto; transform: none !important; overflow: visible; }
+  .slide { position: relative; height: 1080px; visibility: visible; opacity: 1; break-after: page; overflow: hidden; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  #bar, #panel { display: none; }
 }
 </style>
 </head>
 <body>
-<div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
-<div class="deck-viewport">
-<main class="deck-stage" id="deckStage" aria-live="polite">
+<main id="stage">
 
-<!-- =========================================================
-     SLIDE 1: TITLE
-     ========================================================= -->
-<section class="slide dark s-title active" data-title="Title">
-<!-- NOTES: Open with the ritual, not the tech. "Time Capsule lets you write something now and open it on a date you choose: a letter, a song, photos, a voice memo. For yourself, or with friends." Let the postmark land before you speak. Mention the URL is live right now; we will show it. -->
-  <div class="edge"></div><div class="edge b"></div>
-  <svg class="route-bg" viewBox="0 0 1920 1080" aria-hidden="true"><path d="M-40 1010 C 420 960, 640 700, 1000 660 S 1500 420, 1980 120"/></svg>
-  <p class="kicker r" style="--d:.1s">By Tukhtakhunov Amir and Nurdaulet Balaussa</p>
-  <h1 class="r" style="--d:.25s"><span>Time</span><span>Capsule</span></h1>
-  <p class="tag letter r" style="--d:.45s">Write it now. Open it later.</p>
-  <p class="live r" style="--d:.7s"><i></i>time-capsule.ailab-sdu.com/app/</p>
-  <div class="env" aria-hidden="true">
-    <div class="via">By airmail</div>
-    <div class="addr">To me, and the friends<br>I choose, on the day<br>the seal breaks.</div>
-    <div class="stamp"><div class="face"><b>2026</b>
-      <svg width="84" height="110" viewBox="0 0 84 110" fill="none" stroke="#EEF2F7" stroke-width="5" stroke-linecap="round"><path d="M8 6h68M8 104h68M14 6c0 30 28 34 28 49S14 74 14 104M70 6c0 30-28 34-28 49s28 19 28 49"/><path d="M28 94h28l-14-14z" fill="#EEF2F7"/></svg>
-      <small>Time Capsule</small></div></div>
-    <svg class="mark postmark" viewBox="0 0 420 250" fill="none" stroke="currentColor">
-      <defs><path id="rp1" d="M125 125 m-86 0 a86 86 0 1 1 172 0 a86 86 0 1 1 -172 0"/></defs>
-      <g class="ring">
-        <circle cx="125" cy="125" r="112" stroke-width="5"/><circle cx="125" cy="125" r="64" stroke-width="3"/>
-        <text font-family="Big Shoulders Display" font-weight="800" font-size="27" fill="currentColor" stroke="none" letter-spacing="3"><textPath href="#rp1">SEALED ✦ TIME CAPSULE ✦ SEALED ✦ </textPath></text>
-        <text x="125" y="120" text-anchor="middle" font-family="Big Shoulders Display" font-weight="900" font-size="40" fill="currentColor" stroke="none">2 DEC</text>
-        <text x="125" y="152" text-anchor="middle" font-family="Big Shoulders Display" font-weight="800" font-size="28" fill="currentColor" stroke="none">2026</text>
-      </g>
-      <path class="wave" stroke-width="5" d="M180 70 q20 -14 40 0 t40 0 t40 0 t40 0 t40 0"/>
-      <path class="wave" stroke-width="5" d="M190 100 q20 -14 40 0 t40 0 t40 0 t40 0 t40 0"/>
-      <path class="wave" stroke-width="5" d="M190 130 q20 -14 40 0 t40 0 t40 0 t40 0 t40 0"/>
-      <path class="wave" stroke-width="5" d="M180 160 q20 -14 40 0 t40 0 t40 0 t40 0 t40 0"/>
-    </svg>
-  </div>
+<!-- Speakers: "Amir" and "Balaussa" in data-by are a suggested split. Change them freely. -->
+
+<section class="slide valley" data-by="Amir" data-title="Time Capsule" data-min="0.5">
+  <h1>Time<br>Capsule</h1>
+  <p class="tag">Write it now. Open it later.</p>
+  <p class="by">Tukhtakhunov Amir and Nurdaulet Balaussa</p>
+  <aside class="notes">Good morning. We are Amir and Balaussa, and this is Time Capsule. You write a letter now and pick the day it opens. Until that day nobody can read it, not even you. It is live on the internet right now, and in a few minutes we will open one together.</aside>
 </section>
 
-<!-- =========================================================
-     SLIDE 2: HOOK
-     ========================================================= -->
-<section class="slide paper s-hook" data-title="What it is">
-<!-- NOTES: One sentence: "It is mail for the future." Four kinds of content, sealed until the date. Three ways to send: to yourself, to a friend, or as a group capsule where friends tuck in notes. Invite the audience to scan the code now and seal a capsule for one minute from now; we will open it at the end. -->
-  <div class="edge"></div>
-  <p class="kicker r" style="--d:.05s">What it is</p>
-  <h2 class="r" style="--d:.15s">Mail for the future</h2>
-  <p class="lede r" style="--d:.3s">Seal a letter, a song, photos and a voice memo until a date you choose. Write to yourself, to a friend, or fill one together.</p>
-  <div class="stamps" aria-hidden="true">
-    <div class="stamp st1" style="--d:.35s"><div class="face"><b>Letter</b><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"><rect x="5" y="11" width="38" height="26" rx="2"/><path d="M5 13l19 14 19-14"/></svg><small>Literata ink</small></div></div>
-    <div class="stamp st2" style="--d:.5s"><div class="face"><b>Song</b><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M18 36V10l22-4v26"/><circle cx="13" cy="36" r="5"/><circle cx="35" cy="32" r="5"/></svg><small>via iTunes</small></div></div>
-    <div class="stamp st3" style="--d:.65s"><div class="face"><b>Photo</b><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"><rect x="5" y="9" width="38" height="30" rx="2"/><path d="M5 33l12-11 10 9 6-5 10 9"/><circle cx="33" cy="18" r="3.5"/></svg><small>up to 10</small></div></div>
-    <div class="stamp st4" style="--d:.8s"><div class="face"><b>Voice</b><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><rect x="17" y="5" width="14" height="24" rx="7"/><path d="M10 22a14 14 0 0 0 28 0M24 36v7"/></svg><small>in the browser</small></div></div>
+<section class="slide sky" data-by="Amir" data-build="problem" data-title="The problem" data-min="1">
+  <h2>Some words are meant for later</h2>
+  <div class="three">
+    <div>
+      <div class="mock"><p class="bubble">Happy 18th birthday, little one!</p><p class="stamp">Delivered now. She is six months old.</p></div>
+      <h3>Messages arrive too soon</h3>
+      <p>No chat app lets you say “not yet”.</p>
+    </div>
+    <div>
+      <div class="mock"><div class="memo"><b>To me, in five years</b><p>I think I will have moved to…</p><small>Edited yesterday</small></div></div>
+      <h3>Notes are never sealed</h3>
+      <p>You can peek and rewrite, so there is no surprise.</p>
+    </div>
+    <div>
+      <div class="mock"><div class="roll" id="roll"></div><p class="stamp">Photo 3,207 of 9,411</p></div>
+      <h3>Photos get buried</h3>
+      <p>They are saved, but nothing ever brings them back.</p>
+    </div>
   </div>
-  <div class="qr-card r" style="--d:.9s">
-    <div class="qr" role="img" aria-label="QR code for the live app"><svg viewBox="0 0 29 29" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h7v1h-7zM8 0h1v1h-1zM12 0h2v1h-2zM18 0h1v1h-1zM22 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM11 1h4v1h-4zM16 1h1v1h-1zM18 1h2v1h-2zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM8 2h2v1h-2zM13 2h1v1h-1zM15 2h2v1h-2zM19 2h1v1h-1zM22 2h1v1h-1zM24 2h3v1h-3zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM10 3h1v1h-1zM13 3h1v1h-1zM16 3h2v1h-2zM20 3h1v1h-1zM22 3h1v1h-1zM24 3h3v1h-3zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM8 4h1v1h-1zM16 4h1v1h-1zM18 4h2v1h-2zM22 4h1v1h-1zM24 4h3v1h-3zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM10 5h3v1h-3zM17 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h7v1h-7zM13 7h4v1h-4zM18 7h1v1h-1zM0 8h1v1h-1zM3 8h7v1h-7zM12 8h1v1h-1zM16 8h2v1h-2zM21 8h1v1h-1zM24 8h1v1h-1zM26 8h3v1h-3zM1 9h2v1h-2zM5 9h1v1h-1zM7 9h3v1h-3zM11 9h1v1h-1zM13 9h4v1h-4zM18 9h3v1h-3zM24 9h1v1h-1zM26 9h2v1h-2zM0 10h2v1h-2zM3 10h1v1h-1zM5 10h2v1h-2zM9 10h1v1h-1zM11 10h3v1h-3zM15 10h4v1h-4zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM1 11h1v1h-1zM7 11h1v1h-1zM9 11h1v1h-1zM14 11h1v1h-1zM17 11h1v1h-1zM20 11h3v1h-3zM24 11h2v1h-2zM28 11h1v1h-1zM0 12h3v1h-3zM5 12h4v1h-4zM13 12h2v1h-2zM16 12h1v1h-1zM19 12h2v1h-2zM22 12h2v1h-2zM28 12h1v1h-1zM0 13h1v1h-1zM2 13h1v1h-1zM5 13h1v1h-1zM8 13h4v1h-4zM13 13h4v1h-4zM18 13h1v1h-1zM22 13h7v1h-7zM0 14h1v1h-1zM3 14h4v1h-4zM12 14h2v1h-2zM15 14h1v1h-1zM17 14h3v1h-3zM21 14h4v1h-4zM26 14h1v1h-1zM28 14h1v1h-1zM0 15h2v1h-2zM4 15h2v1h-2zM9 15h2v1h-2zM14 15h2v1h-2zM18 15h1v1h-1zM21 15h1v1h-1zM23 15h1v1h-1zM26 15h1v1h-1zM28 15h1v1h-1zM1 16h2v1h-2zM4 16h3v1h-3zM8 16h3v1h-3zM12 16h1v1h-1zM14 16h1v1h-1zM18 16h3v1h-3zM23 16h1v1h-1zM25 16h1v1h-1zM0 17h4v1h-4zM5 17h1v1h-1zM7 17h2v1h-2zM10 17h1v1h-1zM13 17h1v1h-1zM15 17h1v1h-1zM18 17h3v1h-3zM24 17h1v1h-1zM26 17h2v1h-2zM0 18h7v1h-7zM8 18h1v1h-1zM10 18h2v1h-2zM15 18h1v1h-1zM17 18h1v1h-1zM19 18h1v1h-1zM21 18h2v1h-2zM24 18h2v1h-2zM28 18h1v1h-1zM0 19h2v1h-2zM4 19h1v1h-1zM7 19h3v1h-3zM11 19h2v1h-2zM14 19h2v1h-2zM19 19h1v1h-1zM21 19h1v1h-1zM25 19h2v1h-2zM0 20h2v1h-2zM4 20h1v1h-1zM6 20h6v1h-6zM13 20h5v1h-5zM19 20h9v1h-9zM8 21h3v1h-3zM14 21h2v1h-2zM19 21h2v1h-2zM24 21h2v1h-2zM0 22h7v1h-7zM8 22h1v1h-1zM10 22h3v1h-3zM14 22h2v1h-2zM18 22h3v1h-3zM22 22h1v1h-1zM24 22h2v1h-2zM0 23h1v1h-1zM6 23h1v1h-1zM8 23h1v1h-1zM10 23h1v1h-1zM12 23h1v1h-1zM14 23h2v1h-2zM17 23h1v1h-1zM19 23h2v1h-2zM24 23h1v1h-1zM27 23h1v1h-1zM0 24h1v1h-1zM2 24h3v1h-3zM6 24h1v1h-1zM8 24h1v1h-1zM10 24h1v1h-1zM13 24h2v1h-2zM16 24h1v1h-1zM19 24h7v1h-7zM28 24h1v1h-1zM0 25h1v1h-1zM2 25h3v1h-3zM6 25h1v1h-1zM8 25h3v1h-3zM12 25h2v1h-2zM15 25h1v1h-1zM18 25h1v1h-1zM21 25h1v1h-1zM28 25h1v1h-1zM0 26h1v1h-1zM2 26h3v1h-3zM6 26h1v1h-1zM9 26h2v1h-2zM14 26h2v1h-2zM19 26h1v1h-1zM23 26h2v1h-2zM26 26h3v1h-3zM0 27h1v1h-1zM6 27h1v1h-1zM9 27h1v1h-1zM14 27h1v1h-1zM18 27h2v1h-2zM22 27h1v1h-1zM24 27h3v1h-3zM28 27h1v1h-1zM0 28h7v1h-7zM8 28h2v1h-2zM14 28h3v1h-3zM19 28h3v1h-3zM24 28h2v1h-2z"/></svg></div>
-    <div><h3>Try it live</h3><p>time-capsule.ailab-sdu.com/app/</p><p>Sign up, seal a capsule for one minute from now, then break the seal.</p></div>
-  </div>
+  <aside class="notes">Here is the problem. Some words are meant for later, and our tools only know now. If I write to my niece for her 18th birthday, the message arrives today. If I write a note to myself, I can read it tomorrow and change it. And photos pile up until nobody looks at them. We wanted something that waits, keeps the secret, and then brings it back on the right day.</aside>
 </section>
 
-<!-- =========================================================
-     SLIDES 3-9: THE JOURNEY (one postmark per milestone)
-     Route, postmark, stack and counters are generated by JS
-     from the STAGES array at the bottom of this file.
-     ========================================================= -->
-<section class="slide dark s-stage" data-stage="1" data-title="Initial stage">
-<!-- NOTES: The initial stage: no server at all. Static pages, localStorage, live countdowns, light and dark themes. Why: prove the ritual of write, seal, wait, open before building infrastructure. The weakness we knew about: anyone could open DevTools and read their "sealed" letter. That weakness drives the next stage. -->
-  <div class="edge"></div>
-  <div data-route></div><div data-pm></div>
-  <div class="stage-head"><p class="kicker r" style="--d:.2s">Initial stage</p><h2 class="r" style="--d:.3s">A letter in a desk drawer</h2></div>
-  <div class="rows">
-    <div class="row r" style="--d:.45s"><span class="lbl">Added</span><span class="txt">Static HTML, CSS and JS pages. Saves in localStorage, live countdowns, light and dark themes.</span></div>
-    <div class="row r" style="--d:.55s"><span class="lbl">Why</span><span class="txt">Prove the ritual first: write, seal, wait, open.</span></div>
-    <div class="row r" style="--d:.65s"><span class="lbl">Unlocked</span><span class="txt">A clickable product to test the idea on real people.</span></div>
+<section class="slide sky idea" data-by="Amir" data-build="idea" data-title="The idea" data-min="0.7">
+  <h2>So we built a capsule you can bury</h2>
+  <div class="three">
+    <div><div class="step-art" style="background-image:url(img/step-opened-day.webp)"></div><h3>Write it</h3><p>A letter, a song, photos, a voice memo.</p></div>
+    <div><div class="step-art" style="background-image:url(img/step-sealed-day.webp)"></div><h3>Let it wait</h3><p>The server keeps it sealed until your date.</p></div>
+    <div><div class="step-art" style="background-image:url(img/step-ready-day.webp)"></div><h3>Dig it up</h3><p>On the day, you open it by hand.</p></div>
   </div>
-  <div data-ctr></div><div data-stack></div>
+  <aside class="notes">Three steps. You write it. It waits: the server keeps it sealed and does not show the content to anybody. On the day it becomes ready, and you dig it up by hand. Nothing opens by itself, because opening it is the best moment, and you should not miss it. Balaussa will tell you who it is for.</aside>
 </section>
 
-<section class="slide dark s-stage" data-stage="2" data-title="Stage 2">
-<!-- NOTES: We restructured into app/ with routers, schemas and services, and wrote a FastAPI backend. Data still lived in an in-memory list. The important shift: the server, not the browser, now decides whether a capsule may open. First 18 tests. -->
-  <div class="edge"></div>
-  <div data-route></div><div data-pm></div>
-  <div class="stage-head"><p class="kicker r" style="--d:.2s">Stage 2 of 7</p><h2 class="r" style="--d:.3s">Opening a sorting office</h2></div>
-  <div class="rows">
-    <div class="row r" style="--d:.45s"><span class="lbl">Added</span><span class="txt">A FastAPI backend split into routers, schemas and services, with an in-memory store.</span></div>
-    <div class="row r" style="--d:.55s"><span class="lbl">Why</span><span class="txt">A browser can be edited by anyone. The server must hold the seal.</span></div>
-    <div class="row r" style="--d:.65s"><span class="lbl">Unlocked</span><span class="txt">Real rules: early opening refused. Swagger docs and the first tests.</span></div>
-  </div>
-  <div data-ctr></div><div data-stack></div>
+<section class="slide who" data-by="Balaussa" data-build="bury" data-title="Who it is for" data-min="0.8">
+  <h2>Who buries a capsule?</h2>
+  <div style="--c:var(--moss)"><div class="hollow" style="background-image:url(img/hole-red.webp)"><div class="sprite"><img src="img/capsule-red-body.webp" alt=""><img src="img/capsule-red-cap.webp" alt=""></div></div><h3>You, later</h3><p>A student in the first week, writing to the one who graduates.</p></div>
+  <div style="--c:var(--plum)"><div class="hollow" style="background-image:url(img/hole-gold.webp)"><div class="sprite"><img src="img/capsule-gold-body.webp" alt=""><img src="img/capsule-gold-cap.webp" alt=""></div></div><h3>Someone you love</h3><p>A parent, a partner, a friend. A wedding, or a baby’s 18th birthday.</p></div>
+  <div style="--c:var(--indigo)"><div class="hollow" style="background-image:url(img/hole-pink.webp)"><div class="sprite"><img src="img/capsule-pink-body.webp" alt=""><img src="img/capsule-pink-cap.webp" alt=""></div></div><h3>Your whole group</h3><p>A class or a team. Everyone tucks in a note before it closes.</p></div>
+  <aside class="notes">We have three kinds of users. First, you: a student writes in the first week, and reads it at graduation. Second, people you love: a letter for a wedding, or for a baby who will be 18. Third, a group: one person starts the capsule, and up to 20 notes go in while it is sealed. We start with students, because we are students and we can test it on ourselves.</aside>
 </section>
 
-<section class="slide dark s-stage" data-stage="3" data-title="Stage 3">
-<!-- NOTES: The pages now talk to the API. Song search goes through iTunes. We made opening manual: when the date arrives the capsule is "ready", and a person breaks the seal. A 10-second demo capsule lets anyone feel the moment without waiting a year. -->
-  <div class="edge"></div>
-  <div data-route></div><div data-pm></div>
-  <div class="stage-head"><p class="kicker r" style="--d:.2s">Stage 3 of 7</p><h2 class="r" style="--d:.3s">The first delivery</h2></div>
-  <div class="rows">
-    <div class="row r" style="--d:.45s"><span class="lbl">Added</span><span class="txt">Front end connected to the API, iTunes song search, a manual Break the seal, a 10-second demo.</span></div>
-    <div class="row r" style="--d:.55s"><span class="lbl">Why</span><span class="txt">Opening should be a moment you choose, not a timer that fires while you sleep.</span></div>
-    <div class="row r" style="--d:.65s"><span class="lbl">Unlocked</span><span class="txt">The whole loop, end to end, in front of anyone, in under a minute.</span></div>
-  </div>
-  <div data-ctr></div><div data-stack></div>
+<section class="slide sky features" data-by="Balaussa" data-build="screens" data-title="Main features" data-min="1">
+  <h2>What you can do with it</h2>
+  <ul>
+    <li><b>Fill it</b><span>A letter, a song, photos, a voice memo, a prediction.</span></li>
+    <li><b>Send it</b><span>To yourself, to friends, or fill one together.</span></li>
+    <li><b>Keep the date secret</b><span>A mystery capsule hides its day from everyone else.</span></li>
+    <li><b>Look back</b><span>Your prediction, next to what really happened.</span></li>
+    <li><b>Share it</b><span>Friends react and comment after it opens.</span></li>
+  </ul>
+  <img class="shot wide" src="img/home.webp" alt="The home page: one capsule is ready, others are still sealed">
+  <img class="shot tall" src="img/phone.webp" alt="An opened letter on a phone">
+  <aside class="notes">The main features. You fill a capsule with a letter, a song, photos, a voice memo, and a prediction. You send it to yourself, to friends, or you fill one together. A mystery capsule hides the date. When it opens, you see your old prediction and write what really happened. Friends can react and comment, but only after it opens: nobody can react to a secret. It all works on a phone too. Now let's see it.</aside>
 </section>
 
-<section class="slide dark s-stage" data-stage="4" data-title="Stage 4">
-<!-- NOTES: The PostgreSQL assignment. SQLAlchemy 2 typed models, Alembic migrations committed to Git, Docker Compose for Postgres 17. Group capsules: friends tuck signed notes in while it is sealed, up to 20. Opened capsules export as a keepsake text file. Say the three-layer sentence here for the first time. -->
-  <div class="edge"></div>
-  <div data-route></div><div data-pm></div>
-  <div class="stage-head"><p class="kicker r" style="--d:.2s">Stage 4 of 7</p><h2 class="r" style="--d:.3s">A vault with rules</h2></div>
-  <div class="rows">
-    <div class="row r" style="--d:.45s"><span class="lbl">Added</span><span class="txt">PostgreSQL, SQLAlchemy 2 and Alembic migrations. Signed group notes. A keepsake export.</span></div>
-    <div class="row r" style="--d:.55s"><span class="lbl">Why</span><span class="txt">An in-memory list forgets everything on restart and has no relations.</span></div>
-    <div class="row r" style="--d:.65s"><span class="lbl">Unlocked</span><span class="txt">Durable data, and rules the database itself enforces.</span></div>
-  </div>
-  <div data-ctr></div><div data-stack></div>
+<section class="slide soil ochre demo" data-by="Balaussa drives, Amir talks" data-build="unearth" data-title="Live demo" data-min="3">
+  <div class="hollow" style="background-image:url(img/hole-blue-lit.webp)"><div class="sprite"><img src="img/capsule-blue-body.webp" alt=""><img src="img/capsule-blue-cap.webp" alt=""></div></div>
+  <h2>Let’s dig one up</h2>
+  <ol>
+    <li><div><b>Write</b><span>A letter and a song.</span></div></li>
+    <li><div><b>Seal</b><span>It opens in one minute.</span></div></li>
+    <li><div><b>Try to cheat</b><span>The API sends the owner <code>"message": null</code>.</span></div></li>
+    <li><div><b>Look around</b><span>The feed, friends and a profile.</span></div></li>
+    <li><div><b>Dig it up</b><span>Hold the button.</span></div></li>
+  </ol>
+  <div class="qr"><svg role="img" aria-label="QR code for the live site" viewBox="0 0 29 29" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h7v1h-7zM8 0h1v1h-1zM12 0h2v1h-2zM18 0h1v1h-1zM22 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM11 1h4v1h-4zM16 1h1v1h-1zM18 1h2v1h-2zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM8 2h2v1h-2zM13 2h1v1h-1zM15 2h2v1h-2zM19 2h1v1h-1zM22 2h1v1h-1zM24 2h3v1h-3zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM10 3h1v1h-1zM13 3h1v1h-1zM16 3h2v1h-2zM20 3h1v1h-1zM22 3h1v1h-1zM24 3h3v1h-3zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM8 4h1v1h-1zM16 4h1v1h-1zM18 4h2v1h-2zM22 4h1v1h-1zM24 4h3v1h-3zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM10 5h3v1h-3zM17 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h7v1h-7zM13 7h4v1h-4zM18 7h1v1h-1zM0 8h1v1h-1zM3 8h7v1h-7zM12 8h1v1h-1zM16 8h2v1h-2zM21 8h1v1h-1zM24 8h1v1h-1zM26 8h3v1h-3zM1 9h2v1h-2zM5 9h1v1h-1zM7 9h3v1h-3zM11 9h1v1h-1zM13 9h4v1h-4zM18 9h3v1h-3zM24 9h1v1h-1zM26 9h2v1h-2zM0 10h2v1h-2zM3 10h1v1h-1zM5 10h2v1h-2zM9 10h1v1h-1zM11 10h3v1h-3zM15 10h4v1h-4zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM1 11h1v1h-1zM7 11h1v1h-1zM9 11h1v1h-1zM14 11h1v1h-1zM17 11h1v1h-1zM20 11h3v1h-3zM24 11h2v1h-2zM28 11h1v1h-1zM0 12h3v1h-3zM5 12h4v1h-4zM13 12h2v1h-2zM16 12h1v1h-1zM19 12h2v1h-2zM22 12h2v1h-2zM28 12h1v1h-1zM0 13h1v1h-1zM2 13h1v1h-1zM5 13h1v1h-1zM8 13h4v1h-4zM13 13h4v1h-4zM18 13h1v1h-1zM22 13h7v1h-7zM0 14h1v1h-1zM3 14h4v1h-4zM12 14h2v1h-2zM15 14h1v1h-1zM17 14h3v1h-3zM21 14h4v1h-4zM26 14h1v1h-1zM28 14h1v1h-1zM0 15h2v1h-2zM4 15h2v1h-2zM9 15h2v1h-2zM14 15h2v1h-2zM18 15h1v1h-1zM21 15h1v1h-1zM23 15h1v1h-1zM26 15h1v1h-1zM28 15h1v1h-1zM1 16h2v1h-2zM4 16h3v1h-3zM8 16h3v1h-3zM12 16h1v1h-1zM14 16h1v1h-1zM18 16h3v1h-3zM23 16h1v1h-1zM25 16h1v1h-1zM0 17h4v1h-4zM5 17h1v1h-1zM7 17h2v1h-2zM10 17h1v1h-1zM13 17h1v1h-1zM15 17h1v1h-1zM18 17h3v1h-3zM24 17h1v1h-1zM26 17h2v1h-2zM0 18h7v1h-7zM8 18h1v1h-1zM10 18h2v1h-2zM15 18h1v1h-1zM17 18h1v1h-1zM19 18h1v1h-1zM21 18h2v1h-2zM24 18h2v1h-2zM28 18h1v1h-1zM0 19h2v1h-2zM4 19h1v1h-1zM7 19h3v1h-3zM11 19h2v1h-2zM14 19h2v1h-2zM19 19h1v1h-1zM21 19h1v1h-1zM25 19h2v1h-2zM0 20h2v1h-2zM4 20h1v1h-1zM6 20h6v1h-6zM13 20h5v1h-5zM19 20h9v1h-9zM8 21h3v1h-3zM14 21h2v1h-2zM19 21h2v1h-2zM24 21h2v1h-2zM0 22h7v1h-7zM8 22h1v1h-1zM10 22h3v1h-3zM14 22h2v1h-2zM18 22h3v1h-3zM22 22h1v1h-1zM24 22h2v1h-2zM0 23h1v1h-1zM6 23h1v1h-1zM8 23h1v1h-1zM10 23h1v1h-1zM12 23h1v1h-1zM14 23h2v1h-2zM17 23h1v1h-1zM19 23h2v1h-2zM24 23h1v1h-1zM27 23h1v1h-1zM0 24h1v1h-1zM2 24h3v1h-3zM6 24h1v1h-1zM8 24h1v1h-1zM10 24h1v1h-1zM13 24h2v1h-2zM16 24h1v1h-1zM19 24h7v1h-7zM28 24h1v1h-1zM0 25h1v1h-1zM2 25h3v1h-3zM6 25h1v1h-1zM8 25h3v1h-3zM12 25h2v1h-2zM15 25h1v1h-1zM18 25h1v1h-1zM21 25h1v1h-1zM28 25h1v1h-1zM0 26h1v1h-1zM2 26h3v1h-3zM6 26h1v1h-1zM9 26h2v1h-2zM14 26h2v1h-2zM19 26h1v1h-1zM23 26h2v1h-2zM26 26h3v1h-3zM0 27h1v1h-1zM6 27h1v1h-1zM9 27h1v1h-1zM14 27h1v1h-1zM18 27h2v1h-2zM22 27h1v1h-1zM24 27h3v1h-3zM28 27h1v1h-1zM0 28h7v1h-7zM8 28h2v1h-2zM14 28h3v1h-3zM19 28h3v1h-3zM24 28h2v1h-2z"/></svg><div><b>Bury your own</b><span>time-capsule.ailab-sdu.com/app</span></div></div>
+  <aside class="notes">BEFORE: log in, turn the sound on, close other tabs. 1. New capsule, template “Me in 1 year”, one line of text, search a song. 2. Choose “In 1 minute (demo)”, then Seal. 3. While it waits: press F12, Network, reload, click the capsule request. Show "message": null. Say: “We are the owner, and even we cannot see it. The letter never left the server.” 4. Open the feed and a profile while the minute passes. 5. Open the capsule and hold the button. Stay silent until the letter is open. IF THE NETWORK FAILS: press End, then go one slide back, for the same path in pictures.</aside>
 </section>
 
-<section class="slide dark s-stage" data-stage="5" data-title="Stage 5">
-<!-- NOTES: Seal a prediction with the letter; after opening, write a reflection on what actually happened. The archive got search and a Ready filter you can bookmark. We also wrote design docs: product context and the defense guide. This is where the product found its emotional core: then versus now. -->
-  <div class="edge"></div>
-  <div data-route></div><div data-pm></div>
-  <div class="stage-head"><p class="kicker r" style="--d:.2s">Stage 5 of 7</p><h2 class="r" style="--d:.3s">Writing back</h2></div>
-  <div class="rows">
-    <div class="row r" style="--d:.45s"><span class="lbl">Added</span><span class="txt">Sealed predictions, reflections after opening, a searchable archive, design docs.</span></div>
-    <div class="row r" style="--d:.55s"><span class="lbl">Why</span><span class="txt">The best part of a capsule is comparing then with now.</span></div>
-    <div class="row r" style="--d:.65s"><span class="lbl">Unlocked</span><span class="txt">A reason to come back after the seal is broken.</span></div>
-  </div>
-  <div data-ctr></div><div data-stack></div>
-</section>
-
-<section class="slide dark s-stage" data-stage="6" data-title="Stage 6">
-<!-- NOTES: Accounts. Passwords stored only as bcrypt hashes, JWT bearer tokens, user and admin roles, ownership checked on every capsule. Admins are promoted only from the command line, never through the API. Test count doubled to 59. -->
-  <div class="edge"></div>
-  <div data-route></div><div data-pm></div>
-  <div class="stage-head"><p class="kicker r" style="--d:.2s">Stage 6 of 7</p><h2 class="r" style="--d:.3s">Signed and sealed</h2></div>
-  <div class="rows">
-    <div class="row r" style="--d:.45s"><span class="lbl">Added</span><span class="txt">JWT auth, bcrypt password hashes, user and admin roles, ownership checks.</span></div>
-    <div class="row r" style="--d:.55s"><span class="lbl">Why</span><span class="txt">A shared classroom list is not private mail.</span></div>
-    <div class="row r" style="--d:.65s"><span class="lbl">Unlocked</span><span class="txt">"My capsules": the foundation for friends and sharing.</span></div>
-  </div>
-  <div data-ctr></div><div data-stack></div>
-</section>
-
-<section class="slide dark s-stage" data-stage="7" data-title="Final stage">
-<!-- NOTES: The final stage: version 2, built from a written spec. Friends, a feed, reactions, comments, notifications. Capsules addressed to friends, group contributors, mystery dates, photo and voice, visibility rules, Google sign-in. Then Docker on an Oracle ARM server behind a Cloudflare Tunnel, and fixes from an independent review. The Airmail redesign is the visual layer on top. Every item gets its own slide next. -->
-  <div class="edge"></div>
-  <div data-route></div><div data-pm></div>
-  <div class="stage-head"><p class="kicker r" style="--d:.2s">Final stage</p><h2 class="r" style="--d:.3s">Going airmail</h2></div>
-  <div class="rows">
-    <div class="row r" style="--d:.45s"><span class="lbl">Added</span><span class="txt">Friends, a feed, reactions, comments. Shared and mystery capsules, photo, voice, Google sign-in.</span></div>
-    <div class="row r" style="--d:.55s"><span class="lbl">Why</span><span class="txt">Time capsules are social: you write to people, and with them.</span></div>
-    <div class="row r" style="--d:.65s"><span class="lbl">Unlocked</span><span class="txt">A live product on our own server, redeployed with one command.</span></div>
-  </div>
-  <div data-ctr></div><div data-stack></div>
-</section>
-
-<!-- =========================================================
-     SLIDE 10: GROWTH
-     Values counted from git at each milestone commit.
-     ========================================================= -->
-<section class="slide paper s-growth" data-title="Growth">
-<!-- NOTES: These numbers come from the repository, counted at each milestone commit, not estimated. The red bar is the code at the final stage: 139 tests collected and all passing, 46 route handlers, 11 tables built by 6 Alembic migrations, about 11,400 lines of .py, .js, .html and .css tracked in Git (the deck itself is not counted). Most of the growth is v2. The README lists the exact commands. -->
-  <div class="edge"></div>
-  <p class="kicker r" style="--d:.05s">Measured from Git, milestone by milestone</p>
-  <h2 class="title r" style="--d:.15s">One month, in numbers</h2>
-  <!-- Counts and bars are filled by buildGrowth() from STAGES; edit numbers there, not here. -->
-  <div class="tiles">
-    <div class="tile r" style="--d:.25s" data-metric="0"><span class="count" data-to="0">0</span><span class="what">tests, all passing</span><span class="sub">each in a fresh, migrated schema</span>
-      <div class="bars" data-unit="tests"></div><div class="axis"><span>initial</span><span>final</span></div></div>
-    <div class="tile r" style="--d:.35s" data-metric="1"><span class="count" data-to="0">0</span><span class="what">API endpoints</span><span class="sub">auth, capsules, social, media</span>
-      <div class="bars" data-unit="endpoints"></div><div class="axis"><span>initial</span><span>final</span></div></div>
-    <div class="tile r" style="--d:.45s" data-metric="2"><span class="count" data-to="0">0</span><span class="what">database tables</span><span class="sub">built by <span data-stat="migrations">6</span> Alembic migrations</span>
-      <div class="bars" data-unit="tables"></div><div class="axis"><span>initial</span><span>final</span></div></div>
-    <div class="tile r" style="--d:.55s" data-metric="3"><span class="count" data-to="0">0</span><span class="what">lines of code</span><span class="sub">Python, JS, HTML and CSS</span>
-      <div class="bars" data-unit="lines"></div><div class="axis"><span>initial</span><span>final</span></div></div>
-  </div>
-  <p class="foot r" style="--d:.7s">Bars show the seven stages; the red bar is the final stage (commit <code data-stat="countedAt">b6629b8</code>). Counted with <code>pytest --collect-only</code>, route decorators, <code>__tablename__</code> and <code>git ls-tree</code> line counts, without the <code>presentation/</code> folder.</p>
-</section>
-
-<!-- =========================================================
-     SLIDE 11: ARCHITECTURE
-     ========================================================= -->
-<section class="slide dark s-arch" data-title="Architecture">
-<!-- NOTES: Follow the red packet. The browser talks HTTPS to Cloudflare. A tunnel daemon on our Oracle VM dials out to Cloudflare, so the server opens no inbound ports. Inside Docker Compose, the FastAPI container: middleware (rate limit, upload cap, no-store caching), routers for HTTP only, services for every rule and row lock, SQLAlchemy models. Services own the files: photos, voice and avatars go to the media volume. The models talk to PostgreSQL 17, which lives in its own container with a data volume. The blue packet is the response. Outside calls, bottom left: Services call iTunes Search for songs and Google to verify sign-in ID tokens. The gold dashed line is different: the browser itself fetches Wikipedia's "On this day" events; our server never sees that call. -->
-  <div class="edge"></div>
-  <div class="head"><p class="kicker r" style="--d:.05s">Architecture</p><h2 class="title r" style="--d:.15s">One request, end to end</h2></div>
-  <div class="legend-arch r" style="--d:.3s"><span><i style="background:var(--red-lift)"></i>request</span><span><i style="background:var(--blue-lift)"></i>response</span></div>
-  <svg class="diagram" viewBox="0 0 1920 1080" aria-label="Architecture diagram">
-    <!-- frames -->
-    <rect class="frame" x="780" y="270" width="1020" height="740" rx="18"/>
-    <text class="frame-label" x="806" y="306">Oracle Cloud VM, arm64, Docker Compose</text>
-    <rect class="frame" x="1080" y="330" width="410" height="650" rx="14" style="stroke-dasharray:none;stroke:rgba(127,166,240,.45)"/>
-    <text class="frame-label" x="1100" y="364" style="fill:var(--blue-lift)">app container: FastAPI</text>
-    <rect class="frame" x="96" y="650" width="300" height="330" rx="14"/>
-    <text class="frame-label" x="118" y="684">Outside calls</text>
-    <!-- wires: Services own the media volume; the models talk to PostgreSQL -->
-    <path class="wire" d="M370 510 H460 M690 510 H820 M1020 510 H1110 M1285 490 V515 M1285 615 V640 M1285 740 V765 M1460 690 H1540 M1460 835 H1540"/>
-    <!-- server-side outside calls, made by Services -->
-    <path class="wire dot" d="M1110 700 H1030 V839 H370 M1110 722 H1050 V935 H370"/>
-    <text class="wire-label" x="560" y="826">called by Services</text>
-    <!-- browser-side outside call: a different colour and dash, so it never reads as server traffic -->
-    <path class="wire ext-browser" d="M335 600 V700"/>
-    <text class="wire-label browser" x="352" y="640">fetched by</text><text class="wire-label browser" x="352" y="664">the browser</text>
-    <!-- packets travel under the boxes, so a box "swallows" the request while it works -->
-    <path class="packet req" d="M250 500 H1060 V440 H1285 V835 H1650"/>
-    <path class="packet res" d="M1650 870 H1515 V560 H250"/>
-    <!-- boxes -->
-    <g class="box hot r" style="--d:.2s"><rect x="120" y="420" width="250" height="180" rx="10"/><text class="t" x="145" y="480">Browser</text><text class="s" x="145" y="516">HTML, CSS,</text><text class="s" x="145" y="544">ES modules, no build</text></g>
-    <g class="box r" style="--d:.3s"><rect x="460" y="440" width="230" height="140" rx="10"/><text class="t" x="485" y="500">Cloudflare</text><text class="s" x="485" y="536">HTTPS edge</text></g>
-    <g class="box r" style="--d:.4s"><rect x="820" y="440" width="200" height="140" rx="10"/><text class="t" x="845" y="500">cloudflared</text><text class="s" x="845" y="536">tunnel, dials out</text></g>
-    <g class="box r" style="--d:.5s"><rect x="1110" y="390" width="350" height="100" rx="10"/><text class="t" x="1135" y="436">Middleware</text><text class="s" x="1135" y="468">rate limit, upload cap, no-store</text></g>
-    <g class="box r" style="--d:.6s"><rect x="1110" y="515" width="350" height="100" rx="10"/><text class="t" x="1135" y="561">Routers</text><text class="s" x="1135" y="593">HTTP only: status codes, schemas</text></g>
-    <g class="box r" style="--d:.7s"><rect x="1110" y="640" width="350" height="100" rx="10"/><text class="t" x="1135" y="686">Services</text><text class="s" x="1135" y="718">rules, row locks, visibility, files</text></g>
-    <g class="box r" style="--d:.8s"><rect x="1110" y="765" width="350" height="100" rx="10"/><text class="t" x="1135" y="811">SQLAlchemy 2 models</text><text class="s" x="1135" y="843"><tspan data-stat="tables">11</tspan> tables, typed mappings</text></g>
-    <g class="box r" style="--d:.9s"><rect x="1540" y="620" width="220" height="130" rx="10"/><text class="t" x="1565" y="676">Media volume</text><text class="s" x="1565" y="712">photo, voice, avatars</text></g>
-    <g class="box r" style="--d:1s"><rect x="1540" y="775" width="220" height="190" rx="10"/><ellipse cx="1650" cy="805" rx="80" ry="16" fill="none" stroke="rgba(163,173,196,.55)" stroke-width="2"/><text class="t" x="1565" y="872">PostgreSQL 17</text><text class="s" x="1565" y="908">own container,</text><text class="s" x="1565" y="936">data volume</text></g>
-    <g class="box ext r" style="--d:1.1s"><rect x="120" y="700" width="250" height="78" rx="10"/><text class="t" x="142" y="738" style="font-size:27px">Wikipedia</text><text class="s" x="142" y="764">"On this day"</text></g>
-    <g class="box r" style="--d:1.2s"><rect x="120" y="800" width="250" height="78" rx="10"/><text class="t" x="142" y="838" style="font-size:27px">iTunes Search</text><text class="s" x="142" y="864">song lookup</text></g>
-    <g class="box r" style="--d:1.3s"><rect x="120" y="896" width="250" height="78" rx="10"/><text class="t" x="142" y="934" style="font-size:27px">Google</text><text class="s" x="142" y="960">ID-token check</text></g>
+<section class="slide soil" data-dig data-by="Amir" data-build="request" data-title="Architecture" data-min="1.3">
+  <h2>One request, end to end</h2>
+  <svg class="wires" data-hop="8" aria-hidden="true">
+    <path class="run" d="M380 520H470M750 520H870M1300 672C1390 672 1370 520 1440 520M1300 672C1370 672 1390 730 1440 730"/>
+    <path class="out" d="M1010 830V912M1200 830V912"/>
   </svg>
+  <div class="box" data-hop="0" style="left:120px;top:420px;width:260px;height:200px"><h3>Browser</h3><p>HTML, CSS, JavaScript modules</p></div>
+  <div class="box" data-hop="1" style="left:470px;top:420px;width:280px;height:200px"><h3>Cloudflare</h3><p>HTTPS, then a private tunnel</p></div>
+  <div class="host" data-hop="2" style="left:830px;top:250px;width:970px;height:600px">Oracle server, Docker Compose</div>
+  <div class="box" data-hop="3" style="left:870px;top:322px;width:460px;height:508px"><h3>FastAPI</h3>
+    <div class="layers"><div data-hop="4"><b>Middleware</b>rate limit, upload size</div><div data-hop="5"><b>Routers</b>HTTP only</div><div class="key" data-hop="6"><b>Services</b>every rule, and row locks</div><div data-hop="7"><b>Models</b>SQLAlchemy</div></div></div>
+  <div class="box" data-hop="8" style="left:1440px;top:430px;width:320px;height:180px"><h3>PostgreSQL 17</h3><p>11 tables, with its own rules</p></div>
+  <div class="box" data-hop="8" style="left:1440px;top:650px;width:320px;height:160px"><h3>Media volume</h3><p>photos, voice, avatars</p></div>
+  <div class="box" data-hop="9" style="left:870px;top:916px;width:215px;padding:20px 24px"><h3 style="font-size:28px">iTunes</h3><p style="font-size:25px">song search</p></div>
+  <div class="box" data-hop="9" style="left:1115px;top:916px;width:215px;padding:20px 24px"><h3 style="font-size:28px">Google</h3><p style="font-size:25px">sign-in</p></div>
+  <p class="small" style="position:absolute;left:120px;top:690px;width:640px">Press “Dig it up” and the browser sends <code>POST /capsules/7/open</code>. A service locks the row and checks the date. PostgreSQL has the last word.</p>
+  <aside class="notes">Now we go underground: how it works. Follow one request. I hold the button, and the browser sends POST /capsules/7/open with my token. Cloudflare gives us HTTPS and passes it through a tunnel. Our server dials out to Cloudflare, so it has no open web port. Inside Docker, FastAPI handles it in layers. Middleware checks the rate limit and upload size. The router only speaks HTTP. The service, in yellow, holds every rule: it locks the row and checks the date. Then SQLAlchemy writes to PostgreSQL. Photos and voice files are on a separate volume. Outside, we call iTunes for songs and Google for sign-in.</aside>
 </section>
 
-<!-- =========================================================
-     SLIDE 12: DATA MODEL
-     ========================================================= -->
-<section class="slide paper s-er" data-title="Data model">
-<!-- NOTES: Two hubs: users and capsules. Capsules own recipients (by email), notes and media. Users meet capsules through capsule_members, with a role of recipient or contributor. The social tables hang off both: friendships stored once per pair with low_id less than high_id, activities for the feed, reactions with one per user per capsule, comments, notifications. The red line is ownership: one user owns many capsules (capsules.owner_id). Dots mark the many side of each foreign key; the two blue tabs are the many-to-many tables. Every foreign key cascades except media's uploader, which is set to null so a group capsule keeps its photos if a contributor leaves. The red stamp is the seal itself as a CHECK constraint. -->
-  <div class="edge"></div>
-  <div class="head"><p class="kicker r" style="--d:.05s">Data model, 11 tables</p><h2 class="title r" style="--d:.15s">Two hubs, nine satellites</h2></div>
-  <div class="er-wrap">
-  <svg class="diagram er-lines" viewBox="0 0 1920 1080" aria-hidden="true">
-    <!-- users side: friendships above, notifications below -->
-    <path class="draw" style="--d:.5s" d="M285 385 V455"/>
-    <path class="draw" style="--d:.55s" d="M285 585 V655"/>
-    <!-- users to the join and log tables (owner leaves between members and activities, so no line crosses) -->
-    <path class="draw" style="--d:.6s" d="M450 490 C 490 490, 480 330, 520 330"/>
-    <path class="draw" style="--d:.6s" d="M450 545 H 520"/>
-    <path class="draw" style="--d:.65s" d="M450 562 C 490 562, 480 760, 520 760"/>
-    <path class="draw" style="--d:.65s" d="M450 578 C 470 578, 470 930, 520 930"/>
-    <!-- join and log tables to capsules -->
-    <path class="draw" style="--d:.7s" d="M850 330 C 880 330, 880 440, 910 440"/>
-    <path class="draw" style="--d:.7s" d="M850 545 C 880 545, 880 530, 910 530"/>
-    <path class="draw" style="--d:.75s" d="M850 760 C 880 760, 880 590, 910 590"/>
-    <path class="draw" style="--d:.75s" d="M850 930 C 885 930, 885 645, 910 645"/>
-    <!-- capsules to its satellites -->
-    <path class="draw" style="--d:.8s" d="M1290 470 C 1320 470, 1300 330, 1340 330"/>
-    <path class="draw" style="--d:.8s" d="M1290 545 H 1340"/>
-    <path class="draw" style="--d:.85s" d="M1290 620 C 1320 620, 1300 760, 1340 760"/>
-    <!-- owner: users 1 to N capsules -->
-    <path class="draw owner" style="--d:.9s" d="M450 515 C 490 515, 480 428, 520 428 H 850 C 880 428, 880 475, 910 475"/>
-    <!-- many-side markers: a dot on the child table of every foreign key -->
-    <g class="many r" style="--d:1.1s">
-      <circle cx="285" cy="385" r="6"/><circle cx="285" cy="655" r="6"/>
-      <circle cx="520" cy="330" r="6"/><circle cx="520" cy="545" r="6"/><circle cx="520" cy="760" r="6"/><circle cx="520" cy="930" r="6"/>
-      <circle cx="850" cy="330" r="6"/><circle cx="850" cy="545" r="6"/><circle cx="850" cy="760" r="6"/><circle cx="850" cy="930" r="6"/>
-      <circle cx="1340" cy="330" r="6"/><circle cx="1340" cy="545" r="6"/><circle cx="1340" cy="760" r="6"/>
-      <circle class="own-dot" cx="910" cy="475" r="7"/>
-    </g>
+<section class="slide soil slate tech" data-by="Amir" data-title="Technologies" data-min="1">
+  <h2>What we used, and why</h2>
+  <table>
+    <tr><td>Browser</td><td>HTML, CSS, JavaScript modules</td><td>The pages are simple, so we needed no framework and no build step.</td></tr>
+    <tr><td>Server</td><td>Python 3.13, FastAPI, Pydantic</td><td>Types become validation, and API docs, by themselves.</td></tr>
+    <tr><td>Data</td><td>PostgreSQL 17, SQLAlchemy 2, Alembic</td><td>Relations, row locks and CHECK rules. The schema lives in Git.</td></tr>
+    <tr><td>Identity</td><td>JWT, bcrypt, Google sign-in</td><td>No session table, and no password we could leak.</td></tr>
+    <tr><td>Hosting</td><td>Docker Compose, Oracle Cloud, Cloudflare</td><td>The same containers everywhere, and no open web port.</td></tr>
+    <tr><td>Quality</td><td>pytest, Playwright, axe</td><td>155 API tests, plus checks in a real browser.</td></tr>
+  </table>
+  <aside class="notes">Every tool has a reason. The browser side is plain HTML, CSS and JavaScript modules. The pages are simple, so a framework would add a build step and no benefit. FastAPI turns Python types into validation and into Swagger docs. We chose PostgreSQL over an in-memory list because we need relations, locks and rules that survive a restart. Alembic keeps the schema in Git. JWT means the server stores no sessions, and bcrypt means we never store a password. Docker runs the same containers on a laptop and on the server.</aside>
+</section>
+
+<section class="slide soil moss" data-by="Amir" data-build="locks" data-title="The seal" data-min="1.3">
+  <h2>The seal is locked three times</h2>
+  <div class="locks">
+    <div><h3>1. What we send</h3><p>One function builds every answer. A sealed letter leaves as <code>null</code>, even for its owner and for admins.</p>
+      <p class="file" style="min-height:0">capsule_service.py</p>
+<pre>message=row.message
+    <em>if opened else None</em>,
+song=row.song
+    if opened else None,
+prediction=row.prediction
+    if opened else None,</pre></div>
+    <div><h3>2. When we open</h3><p>The service locks the row first. If two people open at once, one wins and the other gets a 409.</p>
+      <p class="file" style="min-height:0">capsule_service.py</p>
+<pre>row = get_record(
+    db, capsule_id, <em>lock=True</em>)
+if row.opened_at is not None:
+    raise AlreadyOpenedError()
+if now &lt; row.open_at:
+    raise <em>CapsuleLockedError()</em></pre></div>
+    <div><h3>3. What we store</h3><p>PostgreSQL refuses an early opening, even if our Python has a bug or someone types SQL by hand.</p>
+      <p class="file" style="min-height:0">models.py</p>
+<pre>CheckConstraint(
+  "opened_at IS NULL OR
+   <em>opened_at &gt;= open_at</em>",
+  name="valid_seal",
+)</pre></div>
+  </div>
+  <aside class="notes">This is the heart of the project: the seal must never leak. We lock it three times. One: a single function builds every capsule answer. If the capsule is not opened, the letter, song and prediction leave as null, for everyone. Two: opening happens in one transaction. get_record with lock=True runs SELECT FOR UPDATE. If two people open at the same moment, the second waits, then sees it is open and gets 409. Too early gives 403. Three: even if our Python has a bug, the CHECK constraint in PostgreSQL rejects an early opening. (The code on the slide is shortened. If asked, open capsule_service.py, functions _capsule_card and open_capsule.)</aside>
+</section>
+
+<section class="slide soil plum" data-by="Balaussa" data-build="tables" data-title="Data model" data-min="1.2">
+  <h2>Two tables hold the rest together</h2>
+  <svg class="links" aria-hidden="true">
+    <path pathLength="1" d="M400 560H610"/>
+    <path pathLength="1" d="M400 560C520 560 500 350 610 350"/>
+    <path pathLength="1" d="M400 560C520 560 500 730 610 730"/>
+    <path pathLength="1" d="M400 560C520 560 500 890 610 890"/>
+    <path pathLength="1" d="M1010 560H1130"/>
+    <path pathLength="1" d="M1010 350C1080 350 1060 540 1130 540"/>
+    <path pathLength="1" d="M1010 730C1080 730 1060 580 1130 580"/>
+    <path pathLength="1" d="M1010 890C1080 890 1060 600 1130 600"/>
+    <path pathLength="1" d="M1410 560H1500"/>
+    <path pathLength="1" d="M1410 540C1470 540 1440 370 1500 370"/>
+    <path pathLength="1" d="M1410 580C1470 580 1440 750 1500 750"/>
+    <path pathLength="1" d="M260 470V400"/>
+    <path pathLength="1" d="M260 650V730"/>
+    <circle cx="610" cy="350" r="9"/><circle cx="610" cy="560" r="9"/><circle cx="610" cy="730" r="9"/><circle cx="610" cy="890" r="9"/>
+    <circle cx="1010" cy="350" r="9"/><circle cx="1010" cy="560" r="9"/><circle cx="1010" cy="730" r="9"/><circle cx="1010" cy="890" r="9"/>
+    <circle cx="1500" cy="370" r="9"/><circle cx="1500" cy="560" r="9"/><circle cx="1500" cy="750" r="9"/><circle cx="260" cy="400" r="9"/><circle cx="260" cy="730" r="9"/>
+    <path pathLength="1" stroke="#FFC53D" d="M330 650V985C330 1010 345 1020 370 1020H1230C1255 1020 1270 1010 1270 985V690"/><circle cx="1270" cy="690" r="9" style="fill:#FFC53D"/>
   </svg>
-  <span class="er-tag owner-tag r" style="left:612px;top:411px;--d:1.1s">owner · 1 : N</span>
-  <div class="ent r" style="left:120px;top:255px;--d:.3s"><span class="card">users N:M users</span><h3>friendships</h3><p><code>low_id &lt; high_id</code>, one row per pair of users</p></div>
-  <div class="ent r" style="left:120px;top:455px;--d:.2s;border-top-color:var(--red)"><h3>users</h3><p>unique email, username, Google subject. Role: user or admin</p></div>
-  <div class="ent r" style="left:120px;top:655px;--d:.35s"><h3>notifications</h3><p>JSONB payload. "Ready" sent once per capsule per user</p></div>
-  <div class="ent r" style="left:520px;top:255px;--d:.4s"><span class="card">users N:M capsules</span><h3>capsule_members</h3><p>key (capsule, user), role: recipient or contributor</p></div>
-  <div class="ent r" style="left:520px;top:470px;--d:.45s"><h3>activities</h3><p>sealed, opened, friends. Indexed for the feed</p></div>
-  <div class="ent r" style="left:520px;top:685px;--d:.5s"><h3>reactions</h3><p>one per user per capsule, five fixed kinds</p></div>
-  <div class="ent r" style="left:520px;top:870px;--d:.55s"><h3>comments</h3><p>1 to 500 characters</p></div>
-  <div class="ent hub r" style="left:910px;top:420px;--d:.25s"><h3>capsules</h3><p><code>owner_id</code> → users<br><code>open_at &gt; created_at</code><br>reflection only after opening<br>visibility: private, friends, public</p><span class="seal-tag"><b>The seal, as a CHECK</b>opened_at ≥ open_at</span></div>
-  <div class="ent r" style="left:1340px;top:255px;--d:.6s;width:300px"><h3>recipients</h3><p>unique (capsule, email)</p></div>
-  <div class="ent r" style="left:1340px;top:470px;--d:.65s;width:300px"><h3>capsule_notes</h3><p>signature and text never blank</p></div>
-  <div class="ent r" style="left:1340px;top:685px;--d:.7s;width:300px"><h3>media</h3><p>uploader set to null if they leave; files stay</p></div>
-  <p class="er-key r" style="--d:1.2s"><span><i class="dot"></i>many side of a foreign key</span><span><b>1 : N</b> one row, many children</span><span><b>N:M</b> through a join table</span></p>
-  </div>
+  <div class="ent" style="left:120px;top:284px;width:290px"><b>friendships</b><span>one row per pair of users</span></div>
+  <div class="ent hub" style="left:120px;top:470px;width:280px;height:180px"><b>users</b><span>unique email and username</span></div>
+  <div class="ent" style="left:120px;top:730px;width:190px"><b style="font-size:24px">notifi&shy;cations</b></div>
+  <div class="ent" style="left:610px;top:290px;width:400px"><b>capsule_members</b><span>recipient or contributor</span></div>
+  <div class="ent" style="left:610px;top:500px;width:400px"><b>activities</b><span>what the feed shows</span></div>
+  <div class="ent" style="left:610px;top:670px;width:400px"><b>reactions</b><span>one per person, per capsule</span></div>
+  <div class="ent" style="left:610px;top:835px;width:400px"><b>comments</b><span>up to 500 characters</span></div>
+  <div class="ent hub" style="left:1130px;top:450px;width:290px;height:240px"><b>capsules</b><span style="font-size:24px">open_at<br>is the promise</span><span style="font-size:24px">opened_at<br>is the moment</span></div>
+  <div class="ent" style="left:1500px;top:310px;width:300px"><b>recipients</b><span>people by email</span></div>
+  <div class="ent" style="left:1500px;top:500px;width:300px"><b>capsule_notes</b><span>signed by friends</span></div>
+  <div class="ent" style="left:1500px;top:690px;width:300px"><b>media</b><span>photos and voice</span></div>
+  <p class="lab" style="left:560px;top:972px;color:var(--lamp)">one user owns many capsules</p>
+  <p class="lab" style="left:1400px;top:880px;width:400px;font-weight:400">A dot marks the “many” side of a link.</p>
+  <aside class="notes">The database has 11 tables, and two of them are the hubs: users and capsules. The yellow line is ownership: one user owns many capsules. In the middle is everything between a user and a capsule. capsule_members is a many-to-many table, with a role: recipient or contributor. A reaction has a composite primary key of capsule and user, so one person can react once. On the right are things inside a capsule. Delete a capsule, and the database deletes them too, with ON DELETE CASCADE. In friendships, low_id is always less than high_id, so the same pair cannot be stored twice. The capsule has two dates: open_at is the promise, opened_at is when someone really opened it.</aside>
 </section>
 
-<!-- =========================================================
-     SLIDE 13: THE SEAL GUARANTEE
-     ========================================================= -->
-<section class="slide dark s-seal" data-title="The seal">
-<!-- NOTES: Our strongest engineering claim: sealed content never leaks, to anyone, including the owner, recipients, an admin, or the feed. Three layers. Schemas: the output contract has optional fields, and a note POST only ever returns a count. Services: one serializer releases letter, song, prediction, notes and media only once opened_at is set; opening takes a SELECT FOR UPDATE row lock so two simultaneous openers cannot both win; the loser gets 409. Database: the CHECK constraint makes an early opening unrepresentable, even through manual SQL. Then name a test: test_sealed_content_across_reads tries five different readers, including an admin and an anonymous visitor. -->
-  <div class="edge"></div>
-  <div class="head"><p class="kicker r" style="--d:.05s">Our key engineering strength</p><h2 class="title r" style="--d:.15s">The seal never leaks</h2></div>
-  <svg class="rings" viewBox="0 0 720 720" aria-label="Three layers around sealed content">
-    <!-- Text radii sit 16px+ inside each stroke (cap height about 22px), so letters never touch the rings -->
-    <defs>
-      <path id="ringA" d="M360 360 m-302 0 a302 302 0 1 1 604 0 a302 302 0 1 1 -604 0"/>
-      <path id="ringB" d="M360 360 m-212 0 a212 212 0 1 1 424 0 a212 212 0 1 1 -424 0"/>
-      <path id="ringC" d="M360 360 m-124 0 a124 124 0 1 1 248 0 a124 124 0 1 1 -248 0"/>
-    </defs>
-    <circle class="draw" style="--d:.3s;--dur:1.4s" cx="360" cy="360" r="340" fill="none" stroke="var(--gold-lift)" stroke-width="4"/>
-    <circle class="draw" style="--d:.6s;--dur:1.4s" cx="360" cy="360" r="250" fill="none" stroke="var(--blue-lift)" stroke-width="4"/>
-    <circle class="draw" style="--d:.9s;--dur:1.4s" cx="360" cy="360" r="162" fill="none" stroke="var(--red-lift)" stroke-width="4"/>
-    <text class="lab r" style="--d:.9s" fill="var(--gold-lift)"><textPath href="#ringA" startOffset="2%">3 DATABASE CONSTRAINTS ✦ THE LAST WORD ✦</textPath></text>
-    <text class="lab r" style="--d:1.1s" fill="var(--blue-lift)"><textPath href="#ringB" startOffset="4%">2 SERVICES ✦ ROW LOCKS ✦</textPath></text>
-    <text class="lab r" style="--d:1.3s" fill="var(--red-lift)"><textPath href="#ringC" startOffset="6%">1 SCHEMAS ✦</textPath></text>
-    <g class="r r-scale" style="--d:1.4s">
-      <rect x="270" y="300" width="180" height="120" fill="var(--sheet)"/>
-      <path d="M270 300 L360 372 L450 300" fill="none" stroke="var(--ink)" stroke-width="4"/>
-      <circle cx="360" cy="372" r="30" fill="var(--red)"/>
-      <path d="M350 372 h20 M360 362 v20" stroke="var(--paper)" stroke-width="4" stroke-linecap="round"/>
-    </g>
-  </svg>
-  <div class="layers3">
-    <div class="l3 r" style="--d:.5s;color:var(--red-lift)"><span class="n">1</span><div><h3>Schemas</h3><p>Letter, song, prediction and notes are optional in every response. Adding a note returns only a count.</p></div></div>
-    <div class="l3 r" style="--d:.7s;color:var(--blue-lift)"><span class="n">2</span><div><h3>Services</h3><p>One serializer releases content only after <code>opened_at</code> is set. Opening takes a row lock: the first opener wins, the second gets 409.</p></div></div>
-    <div class="l3 r" style="--d:.9s;color:var(--gold-lift)"><span class="n">3</span><div><h3>Database</h3><p>CHECK constraints make an early opening, or a reflection before opening, impossible to store, even with manual SQL.</p></div></div>
-  </div>
-  <p class="proof r" style="--d:1.1s"><span>Proved by</span><code>test_sealed_content_across_reads</code><code>test_notes_stay_hidden_until_opened</code><code>test_hidden_child_records</code><span>Sealed media is refused even to the owner and an admin.</span></p>
+<section class="slide soil indigo" data-by="Balaussa" data-build="steps" data-title="Sign-in and access" data-min="1.2">
+  <h2>Who are you, and may you read this?</h2>
+  <ol class="flow">
+    <li><h3>1. Sign in</h3><p>With a password, checked by bcrypt, or with Google.</p></li>
+    <li><h3>2. Get a token</h3><p>A signed JWT: your id, and an expiry in 60 minutes.</p></li>
+    <li><h3>3. Show it</h3><p>The browser adds <code>Bearer</code> and the token to each call.</p></li>
+    <li><h3>4. Get checked</h3><p>The server checks the signature, the date and the user.</p></li>
+  </ol>
+  <table class="grid-table">
+    <caption>After it opens, who can read it?</caption>
+    <thead><tr><th></th><th>Owner</th><th>Recipients, contributors</th><th>Friends</th><th>Anyone</th></tr></thead>
+    <tbody>
+      <tr><th>Private</th><td class="yes">Yes</td><td class="yes">Yes</td><td class="no">404</td><td class="no">404</td></tr>
+      <tr><th>Friends</th><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="no">404</td></tr>
+      <tr><th>Public</th><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+    </tbody>
+  </table>
+  <aside class="notes">Two questions: authentication and authorization. Authentication is “who are you?”. You sign in with a password or Google. The server answers with a JWT: your user id and an expiry date, signed with our secret. The browser sends it with every call. The server checks the signature, the expiry, and that the user still exists. Nobody can change the id inside, because the signature would not match. Authorization is “may you read this?”. The owner picks private, friends or public. If you have no right, you get 404, not 403. With 403 you would learn that the capsule exists. The rule is one SQL filter, visible_capsules, so every read uses the same rule.</aside>
 </section>
 
-<!-- =========================================================
-     SLIDE 14: SECURITY
-     ========================================================= -->
-<section class="slide paper s-sec" data-title="Security">
-<!-- NOTES: Walk the sheet left to right. bcrypt with salt, JWT with a 60-minute lifetime that requires exp and sub. Visibility is checked on every read, every feed item and every file. A capsule you may not see returns 404, not 403, so you cannot even learn that it exists. Uploads are capped while streaming, before the body is fully read, and the real type is checked from magic bytes, not the file name. Login and sign-up are limited to 10 a minute per real client IP; forwarded headers are trusted only when the connection comes from the tunnel. Finally the process: a second AI model reviewed the backend, raised 14 findings, and the fixes are in two commits. -->
-  <div class="edge"></div>
-  <div class="head"><p class="kicker r" style="--d:.05s">Security</p><h2 class="title r" style="--d:.15s">A sheet of safeguards</h2></div>
-  <div class="sheet6">
-    <div class="sec r r-scale" style="--d:.2s"><div class="face"><h3>bcrypt <small>passwords</small></h3><p>Stored only as salted bcrypt hashes. Google-only accounts have no password at all.</p></div></div>
-    <div class="sec r r-scale" style="--d:.3s"><div class="face"><h3>JWT <small>sessions</small></h3><p>HS256 bearer tokens that expire after 60 minutes. Admins are made only from the command line.</p></div></div>
-    <div class="sec r r-scale" style="--d:.4s"><div class="face"><h3>Visibility <small>3 levels</small></h3><p>Private, friends or public, checked on every read, feed item and file download.</p></div></div>
-    <div class="sec r r-scale" style="--d:.5s"><div class="face"><h3>404, not 403 <small>no leaks</small></h3><p>A capsule you may not see does not exist for you. Its existence never leaks.</p></div></div>
-    <div class="sec r r-scale" style="--d:.6s"><div class="face"><h3>Uploads <small>10 MB</small></h3><p>Size capped while streaming. The real type is checked from magic bytes, not the file name.</p></div></div>
-    <div class="sec r r-scale" style="--d:.7s"><div class="face"><h3>Rate limit <small>real IP</small></h3><p>10 sign-ins or sign-ups per minute per client. Proxy headers trusted only from the tunnel.</p></div></div>
+<section class="slide soil rust" data-by="Balaussa" data-title="Security" data-min="1">
+  <h2>What could go wrong, and our answer</h2>
+  <div class="six">
+    <div><h3>A stolen database</h3><p>Passwords are only bcrypt hashes, each with its own salt.</p></div>
+    <div><h3>Password guessing</h3><p>Ten sign-in tries a minute for each real IP address.</p></div>
+    <div><h3>A script in a letter</h3><p>Pages use <code>textContent</code>, never <code>innerHTML</code>, so it shows as text.</p></div>
+    <div><h3>SQL in the search box</h3><p>SQLAlchemy sends values apart from the query.</p></div>
+    <div><h3>A fake photo</h3><p>We read the first bytes of the file, not its name. The limit is 10 MB.</p></div>
+    <div><h3>A bad redirect</h3><p>After sign-in we go only to our own pages.</p></div>
   </div>
-  <p class="strip r" style="--d:.9s"><i></i>Reviewed by a second AI model: 14 backend findings, fixed in commits 73687d4 and 9002c65.</p>
+  <aside class="notes">We asked: what could go wrong? If somebody steals the database, they get bcrypt hashes with salt, not passwords. If somebody guesses passwords, they get ten tries a minute per IP address. If a letter contains a script tag, that is an XSS attack: we never use innerHTML, so the browser shows it as plain text. SQL injection: SQLAlchemy sends values as parameters, never glued into the query. A fake photo: we check the magic bytes, not the file name. And after sign-in, the ?next= address may only be one of our own pages, so nobody can use us to send people to a bad site.</aside>
 </section>
 
-<!-- =========================================================
-     SLIDE 15: FRONT-END AUTH (token flow + error envelope)
-     Facts: js/api.js (token, Bearer, 401 handling), js/auth.js (?next= allowlist),
-     app/security.py (exp, sub, 60 min), app/main.py + app/exceptions.py (envelope).
-     ========================================================= -->
-<section class="slide dark s-auth" data-title="Front-end auth">
-<!-- NOTES: The same rules seen from the browser. One: sign in with a password or with Google; either way the server returns a JWT. Two: the browser keeps it in localStorage under time-capsule-token. Three: js/api.js adds "Authorization: Bearer" to every API call. Four: before any page renders, js/api.js decodes the token and drops it if exp has passed, so you never see a half-signed-in page; the server still checks the signature and requires exp and sub, and a token lives 60 minutes. Five: any 401 clears the token and sends you to login.html with ?next= so you land back where you were. That next value is allowlisted: same origin, same folder, and only our own app pages, so it cannot be used as an open redirect. Bottom half: every error, from any endpoint, has the same shape, so the front end shows one kind of message. Examples: 404 hides capsules you may not see, 409 is a lost race to open, 413 is an oversized upload, 422 lists the bad fields, 429 is the login rate limit. -->
-  <div class="edge"></div>
-  <div class="head"><p class="kicker r" style="--d:.05s">The browser side of security</p><h2 class="title r" style="--d:.15s">Front-end auth, end to end</h2></div>
-  <svg class="diagram auth-lines" viewBox="0 0 1920 1080" aria-hidden="true">
-    <path class="wire" d="M296 352 H1624"/>
-    <path class="packet req" d="M296 352 H1624"/>
-    <path class="loop draw" style="--d:1.2s;--dur:1.2s" d="M1624 612 C 1624 656, 1590 666, 1540 666 H 380 C 330 666, 296 656, 296 618"/>
-    <path class="loop-head r" style="--d:2.2s" d="M284 632 L296 614 L308 632"/>
-  </svg>
-  <div class="flow">
-    <div class="flow-node r" style="--d:.3s"><span class="fn">1</span><h3>Sign in</h3><p>Password or Google. The API returns a JWT.</p><code>POST /auth/login</code></div>
-    <div class="flow-node r" style="--d:.45s"><span class="fn">2</span><h3>Keep it</h3><p>Stored in this browser only.</p><code>localStorage</code></div>
-    <div class="flow-node r" style="--d:.6s"><span class="fn">3</span><h3>Send it</h3><p>Added to every API call.</p><code>Authorization: Bearer</code></div>
-    <div class="flow-node r" style="--d:.75s"><span class="fn">4</span><h3>Check it</h3><p>The browser drops an expired <b>exp</b> before rendering. The server verifies <b>exp</b> and <b>sub</b>.</p><code>jwt.decode</code></div>
-    <div class="flow-node bad r" style="--d:.9s"><span class="fn">401</span><h3>Expired</h3><p>Any 401 clears the token and returns to sign-in.</p><code>login.html?next=</code></div>
+<section class="slide soil ochre" data-by="Amir" data-title="The front end" data-min="1">
+  <h2>One page, one module</h2>
+  <div class="split">
+    <div class="facts">
+      <div><h3>Each page loads its own script</h3><p><code>home.html</code> loads <code>home.js</code>. Shared work sits in <code>ui.js</code> and <code>api.js</code>.</p></div>
+      <div><h3>One door to the server</h3><p><code>requestApi()</code> adds the token, a 10&#8209;second limit, and turns any error into one message.</p></div>
+      <div><h3>It works for everyone</h3><p>Keyboard, phone, dark theme and reduced motion. The axe check finds no errors.</p></div>
+    </div>
+    <div><p class="file" style="margin-top:0">js/api.js, shortened</p>
+<pre>async function <em>requestApi</em>(path, options) {
+  const headers = new Headers();
+  if (token())
+    headers.set("Authorization",
+                <em>`Bearer ${token()}`</em>);
+
+  const response = <em>await fetch</em>(API + path, {
+    ...options, headers,
+    signal: AbortSignal.timeout(10000),
+  });
+
+  if (response.status === 401)
+    signOutTo(loginUrl());
+  return response.json();
+}</pre></div>
   </div>
-  <p class="loop-label r" style="--d:1.8s"><code>?next=</code> is allowlisted: same origin, same folder, our own pages only. No open redirect.</p>
-  <div class="envelope r" style="--d:1.2s">
-    <p class="env-k">Every error, one shape</p>
-<pre><span class="c">HTTP 409</span>
-{"error": {
-  "code": <span class="s">"already_opened"</span>,
-  "message": <span class="s">"…"</span>,
-  "fields": [ … ]  <span class="c">// 422 only</span>
-}}</pre>
-  </div>
-  <div class="chips">
-    <div class="chip r r-scale" style="--d:1.3s"><b>400</b><span>bad_request</span></div>
-    <div class="chip r r-scale" style="--d:1.36s"><b>401</b><span>not_authenticated</span></div>
-    <div class="chip r r-scale" style="--d:1.42s"><b>403</b><span>forbidden</span></div>
-    <div class="chip r r-scale" style="--d:1.48s"><b>404</b><span>not_found</span></div>
-    <div class="chip r r-scale" style="--d:1.54s"><b>409</b><span>conflict</span></div>
-    <div class="chip r r-scale" style="--d:1.6s"><b>413</b><span>upload_too_large</span></div>
-    <div class="chip r r-scale" style="--d:1.66s"><b>422</b><span>validation_error</span></div>
-    <div class="chip r r-scale" style="--d:1.72s"><b>429</b><span>rate_limit_exceeded</span></div>
-  </div>
+  <aside class="notes">The front end has no framework. Each page loads one module: home.html loads home.js, capsule.html loads capsule.js. Two files are shared. ui.js builds elements. api.js is the only door to the server. requestApi adds the token, stops after ten seconds, and if the server says 401 it signs you out and takes you to the login page. fetch is asynchronous: await lets the page keep working while the answer travels. The site works with a keyboard, on a phone, in dark theme, and with less motion if you ask for it.</aside>
 </section>
 
-<!-- =========================================================
-     SLIDES 16-19: FEATURE SHOWCASE
-     Screenshot slots: presentation/img/<name>.png
-     ========================================================= -->
-<section class="slide paper s-feat" data-title="Seal it">
-<!-- NOTES: Creating a capsule is a postage route: write, attach, address, seal. Pick a template, add a song, photos, record a voice memo right in the browser. Address it to yourself, to friends as recipients, or invite contributors. A mystery date shows friends the stamp but not the day. Sealing is the moment: the stamp lands and the postmark strikes. -->
-  <div class="edge"></div>
-  <div class="feat-text">
-    <p class="kicker r" style="--d:.05s">What it feels like, 1 of 4</p>
-    <h2 class="title r" style="--d:.15s">Seal it</h2>
-    <p class="lede r" style="--d:.25s">A composer shaped like a postage route: write, attach, address, seal.</p>
-    <ul class="delights">
-      <li class="r" style="--d:.4s">Seven templates, from "Me in 1 year" to "Baby's 18th".</li>
-      <li class="r" style="--d:.5s">A song from iTunes, photos, and a voice memo recorded in the browser.</li>
-      <li class="r" style="--d:.6s">A mystery date: friends see the stamp, never the day.</li>
-    </ul>
+<section class="slide soil" data-by="Balaussa" data-build="grow" data-title="How it grew" data-min="1">
+  <h2>Every stage had to keep the old promises</h2>
+  <p class="sub">Automated tests at the end of each stage</p>
+  <div class="bars">
+    <div style="--v:0"><b>0</b></div><div style="--v:18"><b>18</b></div><div style="--v:26"><b>26</b></div><div style="--v:30"><b>30</b></div><div style="--v:30"><b>30</b></div><div style="--v:59"><b>59</b></div><div style="--v:155"><b>155</b></div>
   </div>
-  <figure data-url="time-capsule.ailab-sdu.com/app/create.html" class="shot desk r r-scale" style="left:790px;top:190px;width:1000px;--d:.3s"><img src="img/create.png" alt="Creating a capsule"><div class="ph"><span class="pt">New capsule</span><span class="pl"></span><span class="pl short"></span><span class="pcards"><span></span><span></span><span></span></span></div></figure>
-  <p class="cap r" style="left:790px;top:874px;width:1000px;--d:.5s"><b>Create</b>Write, Attach, Address, Seal.</p>
+  <div class="axis">
+    <div><b>Initial</b>static pages</div><div><b>Stage 2</b>FastAPI</div><div><b>Stage 3</b>connected</div><div><b>Stage 4</b>PostgreSQL</div><div><b>Stage 5</b>looking back</div><div><b>Stage 6</b>accounts</div><div><b>Final</b>friends, live site</div>
+  </div>
+  <p class="total">Today: 46 API endpoints, 11 tables, 6 migrations, and about 10,000 lines of code.</p>
+  <aside class="notes">We grew it in stages. First, static pages with data in the browser. Then a FastAPI server, so the rules moved where users cannot edit them. Then we connected them. Then PostgreSQL, so data survives a restart. Then predictions, accounts, and at the end friends, media and the live site. Each bar is the number of automated tests. Today there are 155, and all of them pass. Each test gets its own fresh database schema, built by our migrations, so every test run also tests the migrations.</aside>
 </section>
 
-<section class="slide paper s-feat" data-title="Break the seal">
-<!-- NOTES: The emotional peak of the product. When the date passes, the stamp turns gold: act now. Nothing opens by itself; a person breaks the seal. The flap lifts, the letter slides out, the cancellation lines draw across the stamp. Then the opened capsule: the letter in a reading face, the photos and voice, the song, notes from friends as small slips, and the prediction next to the reflection. -->
-  <div class="edge"></div>
-  <div class="head"><p class="kicker r" style="--d:.05s">What it feels like, 2 of 4</p><h2 class="title r" style="--d:.15s">Break the seal</h2></div>
-  <figure data-url="time-capsule.ailab-sdu.com/app/capsule.html" class="shot desk r r-scale" style="left:150px;top:350px;width:500px;--d:.25s"><img src="img/break-seal-1.png" alt="A capsule ready to open"><div class="ph"><span class="pt">Ready</span><span class="pl"></span><span class="pcards"><span></span></span></div></figure>
-  <figure data-url="time-capsule.ailab-sdu.com/app/capsule.html" class="shot desk r r-scale" style="left:710px;top:350px;width:500px;--d:.45s"><img src="img/break-seal-2.png" alt="The seal breaking"><div class="ph"><span class="pt">Opening</span><span class="pl short"></span><span class="pcards"><span></span></span></div></figure>
-  <figure data-url="time-capsule.ailab-sdu.com/app/capsule.html" class="shot desk r r-scale" style="left:1270px;top:350px;width:500px;--d:.65s"><img src="img/capsule-open.png" alt="An opened capsule"><div class="ph"><span class="pt">Opened</span><span class="pl"></span><span class="pcards"><span></span><span></span><span></span></span></div></figure>
-  <div class="chev r" style="left:650px;top:508px;--d:.4s"></div>
-  <div class="chev r" style="left:1210px;top:508px;--d:.6s"></div>
-  <p class="cap r" style="left:150px;top:722px;width:500px;--d:.4s"><b>1. Ready</b>A gold stamp means the date has come.</p>
-  <p class="cap r" style="left:710px;top:722px;width:500px;--d:.6s"><b>2. The flap lifts</b>A person breaks the seal; nothing opens by itself.</p>
-  <p class="cap r" style="left:1270px;top:722px;width:500px;--d:.8s"><b>3. Opened</b>Letter, media, song, friends' notes, then and now.</p>
-  <p class="letter r" style="position:absolute;left:150px;top:880px;width:1500px;font-size:40px;color:var(--ink);--d:1s">"Even when the date arrives, the letter stays closed until someone breaks the seal."</p>
+<section class="slide soil slate" data-by="Amir" data-build="steps" data-title="Deployment" data-min="0.8">
+  <h2>From Git to a live site</h2>
+  <ol class="hops">
+    <li><h3>Git</h3><p>The server pulls the branch.</p></li>
+    <li><h3>Build</h3><p>Docker builds the image on the server.</p></li>
+    <li><h3>Migrate</h3><p>Alembic updates the tables before the app starts.</p></li>
+    <li><h3>Check</h3><p>A health check must pass, or the script fails.</p></li>
+    <li><h3>Live</h3><p>The tunnel sends visitors to the new version.</p></li>
+  </ol>
+  <pre style="margin-top:72px;font-size:32px;padding:40px 48px"><i># one command</i>
+<em>$</em> sh deploy/deploy.sh
+  git pull --ff-only
+  docker compose up -d --build --wait
+  <i>Deployment healthy.</i></pre>
+  <p class="small" style="margin-top:40px;max-width:1500px">Secrets stay in a <code>.env</code> file on the server, never in Git.</p>
+  <aside class="notes">One command puts a new version online. The server pulls from Git. Docker builds the image. When the container starts, Alembic runs the migrations first, then the app starts. A health check must pass, or the script prints the logs and fails. Passwords and the JWT secret are in a .env file on the server. They are never in Git.</aside>
 </section>
 
-<section class="slide paper s-feat" data-title="Share it">
-<!-- NOTES: The social layer. The feed shows postcards when friends seal or open capsules; sealed ones show only the stamp and the countdown. Friends: search, send, accept. Profiles have a stamp album of opened capsules you are allowed to see. Reactions and comments only exist on opened capsules. -->
-  <div class="edge"></div>
-  <div class="head"><p class="kicker r" style="--d:.05s">What it feels like, 3 of 4</p><h2 class="title r" style="--d:.15s">Share it</h2></div>
-  <figure data-url="time-capsule.ailab-sdu.com/app/feed.html" class="shot desk r r-scale" style="left:150px;top:350px;width:500px;transform:rotate(-1.5deg);--d:.25s"><img src="img/feed.png" alt="Friends feed"><div class="ph"><span class="pt">Feed</span><span class="pcards"><span></span><span></span><span></span></span></div></figure>
-  <figure data-url="time-capsule.ailab-sdu.com/app/friends.html" class="shot desk r r-scale" style="left:710px;top:370px;width:500px;transform:rotate(1deg);--d:.4s"><img src="img/friends.png" alt="Friends page"><div class="ph"><span class="pt">Friends</span><span class="pl"></span><span class="pl short"></span><span class="pcards"><span></span><span></span><span></span></span></div></figure>
-  <figure data-url="time-capsule.ailab-sdu.com/app/profile.html" class="shot desk r r-scale" style="left:1270px;top:350px;width:500px;transform:rotate(-1deg);--d:.55s"><img src="img/profile.png" alt="Profile page"><div class="ph"><span class="pt">Profile</span><span class="pl short"></span><span class="pcards"><span></span><span></span><span></span></span></div></figure>
-  <p class="cap r" style="left:150px;top:742px;width:480px;--d:.45s"><b>Feed</b>A postcard when a friend seals or opens. Sealed ones show only the stamp.</p>
-  <p class="cap r" style="left:710px;top:742px;width:480px;--d:.6s"><b>Friends</b>Search, request, accept. Shared capsules need an accepted friend.</p>
-  <p class="cap r" style="left:1270px;top:742px;width:480px;--d:.75s"><b>Profile</b>A stamp album of opened capsules you may see.</p>
-  <p class="letter r" style="position:absolute;left:150px;top:900px;width:1500px;font-size:38px;color:var(--ink);--d:.9s">Reactions and comments only exist after opening: nobody can react to a secret.</p>
+<section class="slide sky" data-rise data-by="Balaussa" data-title="How we worked" data-min="0.7">
+  <h2>AI helped. We decided.</h2>
+  <div class="cols">
+    <div><h3>We chose what to build</h3><p>The product, the rules and the limits came first. The main rule: never leak a sealed letter.</p></div>
+    <div><h3>AI agents wrote drafts</h3><p>They wrote code to our plan. We worked the same way with the design.</p></div>
+    <div><h3>We checked the result</h3><p>The tests must pass, and we try each change in a browser before it goes live.</p></div>
+    <div><h3>We can explain it</h3><p>Pick any file. Either of us can tell you what it does and why.</p></div>
+  </div>
+  <aside class="notes">We want to be open about this. We used AI coding agents as tools. We decided what to build and which rules it must follow. The agents wrote drafts, and we checked them with tests and in the browser. A second AI model reviewed the backend and found 14 problems, and we fixed them. What matters is that we understand it: pick any file, and ask either of us.</aside>
 </section>
 
-<section class="slide paper s-feat" data-title="Everywhere">
-<!-- NOTES: The landing page explains the idea to a visitor in one screen. Home is your sorting office: ready capsules first, then in transit, the inbox from friends, and the opened archive. And it all works on a phone, down to 360 pixels, with a bottom tab bar. -->
-  <div class="edge"></div>
-  <div class="head"><p class="kicker r" style="--d:.05s">What it feels like, 4 of 4</p><h2 class="title r" style="--d:.15s">From first visit to your pocket</h2></div>
-  <figure data-url="time-capsule.ailab-sdu.com/app/" class="shot desk r r-scale" style="left:150px;top:300px;width:820px;--d:.25s"><img src="img/landing.png" alt="Landing page"><div class="ph"><span class="pt">Write it now.</span><span class="pl"></span><span class="pl short"></span><span class="pcards"><span></span><span></span><span></span></span></div></figure>
-  <figure data-url="time-capsule.ailab-sdu.com/app/home.html" class="shot desk r r-scale" style="left:760px;top:470px;width:640px;--d:.45s"><img src="img/home.png" alt="Home page"><div class="ph"><span class="pt">Home</span><span class="pl short"></span><span class="pcards"><span></span><span></span><span></span></span></div></figure>
-  <figure class="shot phone r r-scale" style="left:1470px;top:250px;width:300px;--d:.65s"><img src="img/mobile.png" alt="Time Capsule on a phone"><div class="ph"><span class="pt">Home</span><span class="pl"></span><span class="pcards"><span></span><span></span></span></div></figure>
-  <p class="cap r" style="left:150px;top:850px;width:560px;--d:.5s"><b>Landing and home</b>Ready capsules first, then in transit, inbox and archive.</p>
-  <p class="cap r" style="left:1470px;top:896px;width:300px;--d:.8s"><b>Phone</b>Down to 360 px wide.</p>
+<section class="slide sky" data-by="Amir" data-title="Limits and next steps" data-min="0.8">
+  <h2>What it can’t do yet</h2>
+  <div class="cols">
+    <div><h3 class="big">Today’s limits</h3><ul>
+      <li><b>Letters are sealed, not encrypted</b><span>Someone with the database password could read them.</span></li>
+      <li><b>Email is not verified</b><span>We trust the address you sign up with.</span></li>
+      <li><b>You have to come back</b><span>We notify you inside the site only.</span></li></ul></div>
+    <div><h3 class="big">What we do next</h3><ul>
+      <li><b>Encrypt sealed letters</b><span>With keys kept outside the database.</span></li>
+      <li><b>Send emails</b><span>To confirm an address, and to say “it’s time”.</span></li>
+      <li><b>Become an app</b><span>On the home screen, with push notifications.</span></li></ul></div>
+  </div>
+  <aside class="notes">We know the limits. The seal is enforced by our rules, not by encryption, so someone with the database password could read a letter. Sign-up does not check that the email address is yours. And we only notify you inside the site, so you must come back. Each limit has a next step: encrypt sealed letters with keys outside the database, send emails, and make it an installable app with push notifications.</aside>
 </section>
 
-<!-- =========================================================
-     SLIDE 20: DEPLOY
-     ========================================================= -->
-<section class="slide dark s-deploy" data-title="Deploy">
-<!-- NOTES: v2 deploys from the v2 branch. Backups: pg_dump in custom format from the database container, and a tar of the media volume, kept off the server. Rollback: check out the previous known good commit and run compose up --build directly; never a blind Alembic downgrade. On the server, deploy.sh pulls with fast-forward only, creates secrets on the first run, builds the image natively on the ARM VM, and brings up Postgres and the app with health checks; the entrypoint applies Alembic migrations before uvicorn starts. The app listens only on localhost:8010. cloudflared publishes it through the tunnel, so no inbound port is open. One command to redeploy. -->
-  <div class="edge"></div>
-  <div class="head"><p class="kicker r" style="--d:.05s">Deploy path</p><h2 class="title r" style="--d:.15s">From a branch to a live URL</h2></div>
-  <div class="hops">
-    <svg width="1620" height="180" viewBox="0 0 1620 180" style="position:absolute;left:0;top:0" aria-hidden="true"><path class="draw" style="--d:.2s;--dur:2.2s" d="M110 85 H1510" stroke="var(--soft)" stroke-width="3" stroke-dasharray="4 12" fill="none"/></svg>
-    <div class="hop" style="left:0;--d:.3s"><div class="disc"><b>Git</b></div><p>branch v2, fast-forward pull</p></div>
-    <div class="hop" style="left:280px;--d:.5s"><div class="disc"><b>Docker</b></div><p>image built on arm64</p></div>
-    <div class="hop" style="left:560px;--d:.7s"><div class="disc"><b>Compose</b></div><p>Postgres and app, health checks</p></div>
-    <div class="hop" style="left:840px;--d:.9s"><div class="disc"><b>Oracle VM</b></div><p>Ubuntu 24.04, arm64</p></div>
-    <div class="hop" style="left:1120px;--d:1.1s"><div class="disc"><b>Tunnel</b></div><p>Cloudflare, no open ports</p></div>
-    <div class="hop live-hop" style="left:1400px;--d:1.3s"><div class="disc"><b>Live</b></div><p>time-capsule.<br>ailab-sdu.com/app/</p></div>
-  </div>
-  <pre class="term r" style="--d:1.4s"><span class="c"># one command to redeploy</span>
-<span class="p">$</span> ssh ubuntu@&lt;server&gt;
-<span class="p">$</span> cd ~/time-capsule &amp;&amp; sh deploy/deploy.sh
-<span class="c">  git pull --ff-only · compose up --build --wait</span>
-<span class="ok">  Deployment healthy.</span></pre>
-  <div class="facts">
-    <p class="r" style="--d:1.6s"><b>Migrations on start.</b> <code>alembic upgrade head</code>, then uvicorn.</p>
-    <p class="r" style="--d:1.7s"><b>Secrets out of Git.</b> Generated into <code>.env</code> on first run.</p>
-    <p class="r" style="--d:1.8s"><b>Private by default.</b> Bound to 127.0.0.1:8010 only.</p>
-    <p class="r" style="--d:1.9s"><b>Backups.</b> <code>pg_dump -Fc</code> plus a <code>tar</code> of the media volume.</p>
-    <p class="r" style="--d:2s"><b>Rollback.</b> Check out the previous commit and rebuild.</p>
-  </div>
+<section class="slide valley night" data-by="Both" data-title="Later is now" data-min="0.3">
+  <h1>Later<br>is now.</h1>
+  <p class="tag">Thank you. Ask us anything.</p>
+  <div class="qr"><svg role="img" aria-label="QR code for the live site" viewBox="0 0 29 29" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h7v1h-7zM8 0h1v1h-1zM12 0h2v1h-2zM18 0h1v1h-1zM22 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM11 1h4v1h-4zM16 1h1v1h-1zM18 1h2v1h-2zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM8 2h2v1h-2zM13 2h1v1h-1zM15 2h2v1h-2zM19 2h1v1h-1zM22 2h1v1h-1zM24 2h3v1h-3zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM10 3h1v1h-1zM13 3h1v1h-1zM16 3h2v1h-2zM20 3h1v1h-1zM22 3h1v1h-1zM24 3h3v1h-3zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM8 4h1v1h-1zM16 4h1v1h-1zM18 4h2v1h-2zM22 4h1v1h-1zM24 4h3v1h-3zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM10 5h3v1h-3zM17 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h7v1h-7zM13 7h4v1h-4zM18 7h1v1h-1zM0 8h1v1h-1zM3 8h7v1h-7zM12 8h1v1h-1zM16 8h2v1h-2zM21 8h1v1h-1zM24 8h1v1h-1zM26 8h3v1h-3zM1 9h2v1h-2zM5 9h1v1h-1zM7 9h3v1h-3zM11 9h1v1h-1zM13 9h4v1h-4zM18 9h3v1h-3zM24 9h1v1h-1zM26 9h2v1h-2zM0 10h2v1h-2zM3 10h1v1h-1zM5 10h2v1h-2zM9 10h1v1h-1zM11 10h3v1h-3zM15 10h4v1h-4zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM1 11h1v1h-1zM7 11h1v1h-1zM9 11h1v1h-1zM14 11h1v1h-1zM17 11h1v1h-1zM20 11h3v1h-3zM24 11h2v1h-2zM28 11h1v1h-1zM0 12h3v1h-3zM5 12h4v1h-4zM13 12h2v1h-2zM16 12h1v1h-1zM19 12h2v1h-2zM22 12h2v1h-2zM28 12h1v1h-1zM0 13h1v1h-1zM2 13h1v1h-1zM5 13h1v1h-1zM8 13h4v1h-4zM13 13h4v1h-4zM18 13h1v1h-1zM22 13h7v1h-7zM0 14h1v1h-1zM3 14h4v1h-4zM12 14h2v1h-2zM15 14h1v1h-1zM17 14h3v1h-3zM21 14h4v1h-4zM26 14h1v1h-1zM28 14h1v1h-1zM0 15h2v1h-2zM4 15h2v1h-2zM9 15h2v1h-2zM14 15h2v1h-2zM18 15h1v1h-1zM21 15h1v1h-1zM23 15h1v1h-1zM26 15h1v1h-1zM28 15h1v1h-1zM1 16h2v1h-2zM4 16h3v1h-3zM8 16h3v1h-3zM12 16h1v1h-1zM14 16h1v1h-1zM18 16h3v1h-3zM23 16h1v1h-1zM25 16h1v1h-1zM0 17h4v1h-4zM5 17h1v1h-1zM7 17h2v1h-2zM10 17h1v1h-1zM13 17h1v1h-1zM15 17h1v1h-1zM18 17h3v1h-3zM24 17h1v1h-1zM26 17h2v1h-2zM0 18h7v1h-7zM8 18h1v1h-1zM10 18h2v1h-2zM15 18h1v1h-1zM17 18h1v1h-1zM19 18h1v1h-1zM21 18h2v1h-2zM24 18h2v1h-2zM28 18h1v1h-1zM0 19h2v1h-2zM4 19h1v1h-1zM7 19h3v1h-3zM11 19h2v1h-2zM14 19h2v1h-2zM19 19h1v1h-1zM21 19h1v1h-1zM25 19h2v1h-2zM0 20h2v1h-2zM4 20h1v1h-1zM6 20h6v1h-6zM13 20h5v1h-5zM19 20h9v1h-9zM8 21h3v1h-3zM14 21h2v1h-2zM19 21h2v1h-2zM24 21h2v1h-2zM0 22h7v1h-7zM8 22h1v1h-1zM10 22h3v1h-3zM14 22h2v1h-2zM18 22h3v1h-3zM22 22h1v1h-1zM24 22h2v1h-2zM0 23h1v1h-1zM6 23h1v1h-1zM8 23h1v1h-1zM10 23h1v1h-1zM12 23h1v1h-1zM14 23h2v1h-2zM17 23h1v1h-1zM19 23h2v1h-2zM24 23h1v1h-1zM27 23h1v1h-1zM0 24h1v1h-1zM2 24h3v1h-3zM6 24h1v1h-1zM8 24h1v1h-1zM10 24h1v1h-1zM13 24h2v1h-2zM16 24h1v1h-1zM19 24h7v1h-7zM28 24h1v1h-1zM0 25h1v1h-1zM2 25h3v1h-3zM6 25h1v1h-1zM8 25h3v1h-3zM12 25h2v1h-2zM15 25h1v1h-1zM18 25h1v1h-1zM21 25h1v1h-1zM28 25h1v1h-1zM0 26h1v1h-1zM2 26h3v1h-3zM6 26h1v1h-1zM9 26h2v1h-2zM14 26h2v1h-2zM19 26h1v1h-1zM23 26h2v1h-2zM26 26h3v1h-3zM0 27h1v1h-1zM6 27h1v1h-1zM9 27h1v1h-1zM14 27h1v1h-1zM18 27h2v1h-2zM22 27h1v1h-1zM24 27h3v1h-3zM28 27h1v1h-1zM0 28h7v1h-7zM8 28h2v1h-2zM14 28h3v1h-3zM19 28h3v1h-3zM24 28h2v1h-2z"/></svg><div><b>Dig yours up</b><span>time-capsule.ailab-sdu.com/app</span></div></div>
+  <aside class="notes">We started with “Write it now, open it later”. Now it is later. If you buried a capsule at the start, dig it up. Thank you. We are ready for your questions. (Two backup slides follow: the demo in pictures, and the error codes.)</aside>
 </section>
 
-<!-- =========================================================
-     SLIDE 21: PROCESS
-     ========================================================= -->
-<section class="slide paper s-proc" data-title="Process">
-<!-- NOTES: Be direct: we used AI agents as tools, and we own the result. We designed the product and wrote the spec with its anti-goals: never leak sealed content, never break the assignment story, no secrets in Git. Agents drafted code to that spec in separate Git worktrees on disjoint files. We reviewed the merges and ran the tests; every test runs in its own migrated schema. A second, different model reviewed the backend as a cross-check, and we triaged its findings. We can explain any file and change it live; invite the audience to pick one. We built every stage together. -->
-  <div class="edge"></div>
-  <div class="head"><p class="kicker r" style="--d:.05s">How we worked</p><h2 class="title r" style="--d:.15s">Human-owned, AI-assisted</h2></div>
-  <div class="steps">
-    <div class="step r" style="--d:.25s"><span class="n">1</span><h3>We specified</h3><p>We designed the product and wrote the spec with its anti-goals, before any code.</p></div>
-    <div class="step r" style="--d:.4s"><span class="n">2</span><h3>Agents as tools</h3><p>AI coding agents drafted to our spec, in separate worktrees, on disjoint files.</p></div>
-    <div class="step r" style="--d:.55s"><span class="n">3</span><h3>We reviewed and tested</h3><p>No merge without a passing suite: <span data-stat="tests">139</span> tests, each in a fresh migrated schema.</p></div>
-    <div class="step r" style="--d:.7s"><span class="n">4</span><h3>Cross-model review</h3><p>A second model checked the backend: 14 findings, which we triaged and fixed.</p></div>
+<section class="slide sky" data-backup data-by="Both" data-title="Backup: the demo in pictures">
+  <h2>The demo, in pictures</h2>
+  <div class="gallery">
+    <figure><img class="shot" src="img/sealed.webp" alt="A sealed capsule with a countdown"><figcaption><b>Sealed.</b> It shows a countdown and no content.</figcaption></figure>
+    <figure><img class="shot" src="img/ready.webp" alt="A capsule that is ready"><figcaption><b>Ready.</b> It lights up and waits for a hand.</figcaption></figure>
+    <figure><img class="shot" src="img/opened.webp" alt="An opened letter"><figcaption><b>Opened.</b> The letter, the song, then and now.</figcaption></figure>
   </div>
-  <p class="quote letter r" style="--d:.9s">We designed, specified, reviewed and tested every part. Ask us about any file: we can explain it and change it live.</p>
-    <p class="own r" style="--d:1.05s"><b>Built together</b><span>Tukhtakhunov Amir and Nurdaulet Balaussa, stage by stage, learning each layer as we added it.</span></p>
+  <aside class="notes">Use this if the network fails. Sealed: the page shows a countdown, and the server sends no content. Ready: the day has come, but a person must open it. Opened: the letter, the song, and the prediction next to what really happened.</aside>
 </section>
 
-<!-- =========================================================
-     SLIDE 22: ROADMAP
-     ========================================================= -->
-<section class="slide paper s-road" data-title="Roadmap">
-<!-- NOTES: These were explicit non-goals of the v2 spec, so they are designed-for but not built. Email delivery when a capsule opens. A progressive web app: installable, with push when a seal is ready. Prediction betting: friends stake guesses on your sealed prediction, and the seal settles it. Location-locked capsules that open only where they were sealed. The data model already has the hooks: notifications, members, predictions. -->
-  <div class="edge"></div>
-  <div class="head"><p class="kicker r" style="--d:.05s">What comes next</p><h2 class="title r" style="--d:.15s">Stamps not yet issued</h2></div>
-  <div class="future">
-    <div class="fstamp" style="--d:.25s"><div class="face"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><rect x="5" y="11" width="38" height="26" rx="2"/><path d="M5 13l19 14 19-14"/></svg><h3>Email delivery</h3><p>The letter arrives in your inbox on the day it opens.</p><span class="issue">Next issue</span></div></div>
-    <div class="fstamp" style="--d:.4s"><div class="face"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><rect x="14" y="4" width="20" height="40" rx="4"/><path d="M21 38h6"/></svg><h3>Installable app</h3><p>A PWA on your home screen, with a push when a seal is ready.</p><span class="issue">Next issue</span></div></div>
-    <div class="fstamp" style="--d:.55s"><div class="face"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="24" cy="24" r="18"/><path d="M24 14v10l7 5"/></svg><h3>Prediction betting</h3><p>Friends stake guesses on your prediction. The seal settles it.</p><span class="issue">Later</span></div></div>
-    <div class="fstamp" style="--d:.7s"><div class="face"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M24 44s14-13 14-24a14 14 0 0 0-28 0c0 11 14 24 14 24z"/><circle cx="24" cy="20" r="5"/></svg><h3>Location-locked</h3><p>A capsule that opens only where it was sealed.</p><span class="issue">Later</span></div></div>
-  </div>
-</section>
+<section class="slide soil indigo" data-backup data-by="Both" data-title="Backup: error codes">
+  <h2>Every error has one shape</h2>
+  <div class="split" style="grid-template-columns:1fr 760px">
+    <table class="errs">
+      <tr><td>400</td><td>The opening date is in the past</td></tr>
+      <tr><td>401</td><td>No token, or it expired</td></tr>
+      <tr><td>403</td><td>Too early to open, or not your capsule</td></tr>
+      <tr><td>404</td><td>It doesn’t exist, or you may not know it does</td></tr>
+      <tr><td>409</td><td>Already opened, or a duplicate</td></tr>
+      <tr><td>413</td><td>The file is too large</td></tr>
+      <tr><td>422</td><td>A field is not valid</td></tr>
+      <tr><td>429</td><td>Too many sign-in tries</td></tr>
+    </table>
+    <pre style="align-self:start;font-size:29px">HTTP <em>403</em>
 
-<!-- =========================================================
-     SLIDE 23: CLOSE
-     ========================================================= -->
-<section class="slide dark s-close" data-title="Later is now">
-<!-- NOTES: Bookend the title: we said "Write it now. Open it later." Now is later. If someone sealed a one-minute capsule at the start, ask them to break the seal now, live. Then take questions. Keep the QR code on screen. -->
-  <div class="edge"></div><div class="edge b"></div>
-  <p class="kicker r" style="--d:.05s">Write it now. Open it later.</p>
-  <h1 class="r" style="--d:.2s">Later<br>is now.</h1>
-  <div class="qr-card r" style="--d:.6s">
-    <div class="qr" role="img" aria-label="QR code for the live app"><svg viewBox="0 0 29 29" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h7v1h-7zM8 0h1v1h-1zM12 0h2v1h-2zM18 0h1v1h-1zM22 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM11 1h4v1h-4zM16 1h1v1h-1zM18 1h2v1h-2zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM8 2h2v1h-2zM13 2h1v1h-1zM15 2h2v1h-2zM19 2h1v1h-1zM22 2h1v1h-1zM24 2h3v1h-3zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM10 3h1v1h-1zM13 3h1v1h-1zM16 3h2v1h-2zM20 3h1v1h-1zM22 3h1v1h-1zM24 3h3v1h-3zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM8 4h1v1h-1zM16 4h1v1h-1zM18 4h2v1h-2zM22 4h1v1h-1zM24 4h3v1h-3zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM10 5h3v1h-3zM17 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h7v1h-7zM13 7h4v1h-4zM18 7h1v1h-1zM0 8h1v1h-1zM3 8h7v1h-7zM12 8h1v1h-1zM16 8h2v1h-2zM21 8h1v1h-1zM24 8h1v1h-1zM26 8h3v1h-3zM1 9h2v1h-2zM5 9h1v1h-1zM7 9h3v1h-3zM11 9h1v1h-1zM13 9h4v1h-4zM18 9h3v1h-3zM24 9h1v1h-1zM26 9h2v1h-2zM0 10h2v1h-2zM3 10h1v1h-1zM5 10h2v1h-2zM9 10h1v1h-1zM11 10h3v1h-3zM15 10h4v1h-4zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM1 11h1v1h-1zM7 11h1v1h-1zM9 11h1v1h-1zM14 11h1v1h-1zM17 11h1v1h-1zM20 11h3v1h-3zM24 11h2v1h-2zM28 11h1v1h-1zM0 12h3v1h-3zM5 12h4v1h-4zM13 12h2v1h-2zM16 12h1v1h-1zM19 12h2v1h-2zM22 12h2v1h-2zM28 12h1v1h-1zM0 13h1v1h-1zM2 13h1v1h-1zM5 13h1v1h-1zM8 13h4v1h-4zM13 13h4v1h-4zM18 13h1v1h-1zM22 13h7v1h-7zM0 14h1v1h-1zM3 14h4v1h-4zM12 14h2v1h-2zM15 14h1v1h-1zM17 14h3v1h-3zM21 14h4v1h-4zM26 14h1v1h-1zM28 14h1v1h-1zM0 15h2v1h-2zM4 15h2v1h-2zM9 15h2v1h-2zM14 15h2v1h-2zM18 15h1v1h-1zM21 15h1v1h-1zM23 15h1v1h-1zM26 15h1v1h-1zM28 15h1v1h-1zM1 16h2v1h-2zM4 16h3v1h-3zM8 16h3v1h-3zM12 16h1v1h-1zM14 16h1v1h-1zM18 16h3v1h-3zM23 16h1v1h-1zM25 16h1v1h-1zM0 17h4v1h-4zM5 17h1v1h-1zM7 17h2v1h-2zM10 17h1v1h-1zM13 17h1v1h-1zM15 17h1v1h-1zM18 17h3v1h-3zM24 17h1v1h-1zM26 17h2v1h-2zM0 18h7v1h-7zM8 18h1v1h-1zM10 18h2v1h-2zM15 18h1v1h-1zM17 18h1v1h-1zM19 18h1v1h-1zM21 18h2v1h-2zM24 18h2v1h-2zM28 18h1v1h-1zM0 19h2v1h-2zM4 19h1v1h-1zM7 19h3v1h-3zM11 19h2v1h-2zM14 19h2v1h-2zM19 19h1v1h-1zM21 19h1v1h-1zM25 19h2v1h-2zM0 20h2v1h-2zM4 20h1v1h-1zM6 20h6v1h-6zM13 20h5v1h-5zM19 20h9v1h-9zM8 21h3v1h-3zM14 21h2v1h-2zM19 21h2v1h-2zM24 21h2v1h-2zM0 22h7v1h-7zM8 22h1v1h-1zM10 22h3v1h-3zM14 22h2v1h-2zM18 22h3v1h-3zM22 22h1v1h-1zM24 22h2v1h-2zM0 23h1v1h-1zM6 23h1v1h-1zM8 23h1v1h-1zM10 23h1v1h-1zM12 23h1v1h-1zM14 23h2v1h-2zM17 23h1v1h-1zM19 23h2v1h-2zM24 23h1v1h-1zM27 23h1v1h-1zM0 24h1v1h-1zM2 24h3v1h-3zM6 24h1v1h-1zM8 24h1v1h-1zM10 24h1v1h-1zM13 24h2v1h-2zM16 24h1v1h-1zM19 24h7v1h-7zM28 24h1v1h-1zM0 25h1v1h-1zM2 25h3v1h-3zM6 25h1v1h-1zM8 25h3v1h-3zM12 25h2v1h-2zM15 25h1v1h-1zM18 25h1v1h-1zM21 25h1v1h-1zM28 25h1v1h-1zM0 26h1v1h-1zM2 26h3v1h-3zM6 26h1v1h-1zM9 26h2v1h-2zM14 26h2v1h-2zM19 26h1v1h-1zM23 26h2v1h-2zM26 26h3v1h-3zM0 27h1v1h-1zM6 27h1v1h-1zM9 27h1v1h-1zM14 27h1v1h-1zM18 27h2v1h-2zM22 27h1v1h-1zM24 27h3v1h-3zM28 27h1v1h-1zM0 28h7v1h-7zM8 28h2v1h-2zM14 28h3v1h-3zM19 28h3v1h-3zM24 28h2v1h-2z"/></svg></div>
-    <div><h3>Break a seal</h3><p>time-capsule.ailab-sdu.com/app/</p><p>Your one-minute capsule is ready.</p></div>
+{
+  "error": {
+    "code": <em>"capsule_locked"</em>,
+    "message": "This capsule cannot
+                be opened before …"
+  }
+}</pre>
   </div>
-  <div class="big-env" aria-hidden="true">
-    <div class="back"></div>
-    <div class="letter-sheet"><p class="dear letter">Dear future you,</p><strong>Open it.</strong><p class="sig letter">Your seal is ready.</p></div>
-    <div class="front"></div>
-    <div class="flap"></div>
-    <div class="wax">TC</div>
-  </div>
+  <aside class="notes">Every error from every endpoint has the same shape: a code for the program and a message for the person. That is why the front end needs only one piece of code to show errors. The handlers are in main.py, and the error classes are in exceptions.py.</aside>
 </section>
 
 </main>
-</div>
-
-<!-- Presenter UI: outside the 16:9 stage -->
-<nav class="deck-controls" aria-label="Slide navigation">
-  <button id="prevBtn" aria-label="Previous slide">‹</button>
-  <output id="pageOut">1 / 23</output>
-  <button id="nextBtn" aria-label="Next slide">›</button>
-  <button id="notesBtn" aria-label="Toggle speaker notes (N)">N</button>
-</nav>
-<aside class="notes-panel" id="notesPanel" aria-live="polite"><h4 id="notesTitle">Notes</h4><div id="notesText"></div></aside>
-<div class="edit-hotzone" aria-hidden="true"></div>
-<button class="edit-toggle" id="editToggle" title="Edit mode (E)">Edit</button>
-<div class="toast" id="toast" role="status"></div>
+<div id="bar"></div>
+<aside id="panel" hidden></aside>
 
 <script>
-/* ===========================================
-   STATS: EVERY NUMBER IN THE DECK LIVES HERE
-   Counted from Git:
-   tests = pytest --collect-only, endpoints = route decorators,
-   tables = __tablename__, lines = tracked .py/.js/.html/.css lines
-   outside presentation/.
-   The last STAGES row is the final stage: recount at the current
-   v2 HEAD and edit that row (and STATS) before presenting. Slides 9,
-   10, 11 and 21 read these values through data-stat and JS.
-   =========================================== */
-const STATS = {
-  countedAt: 'b6629b8',   // v2 HEAD when the last row was counted
-  migrations: 6,          // files in Time-capsule backend/migrations/versions
+// Keys: arrows, Space, PageUp/PageDown, Home, End. N: notes. P: presenter window. F: full screen.
+const slides = [...document.querySelectorAll(".slide")];
+const main = slides.filter((slide) => !("backup" in slide.dataset)).length;
+const stage = document.getElementById("stage");
+const panel = document.getElementById("panel");
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const channel = "BroadcastChannel" in window ? new BroadcastChannel("time-capsule-deck") : null;
+const presenter = new URLSearchParams(location.search).has("presenter");
+let current = -1;
+
+document.getElementById("roll").innerHTML = ["#7FA99B", "#D98A5B", "#4F7C8A", "#E3C069", "#8A5570", "#5B6A9E"]
+  .flatMap((color, i, all) => [color, all[(i + 2) % 6], all[(i + 5) % 6]]).map((color) => `<i style="--c:${color}"></i>`).join("");
+slides.forEach((slide, i) => {
+  if (slide.matches(".valley")) return;
+  const number = document.createElement("span");
+  number.className = "num";
+  number.textContent = i + 1;
+  slide.append(number);
+});
+
+const fromHash = () => Math.min(Math.max((parseInt(location.hash.slice(1), 10) || 1) - 1, 0), slides.length - 1);
+const notesOf = (slide) => slide.querySelector(".notes").textContent;
+
+/* ---------- Motion ---------- */
+const OUT = "cubic-bezier(.2, .8, .2, 1)";
+const TRAVEL = { duration: 1100, easing: "cubic-bezier(.65, 0, .25, 1)" };
+let moves = [];
+let cleanups = [];
+
+function play(element, keyframes, options) {
+  const move = element.animate(keyframes, { fill: "backwards", easing: OUT, ...options });
+  moves.push(move);
+  return move;
+}
+
+/* Ends whatever still moves, so a quick double press never leaves a slide half drawn. */
+function settle() {
+  moves.forEach((move) => move.cancel());
+  cleanups.forEach((clean) => clean());
+  moves = [];
+  cleanups = [];
+}
+
+/* From one slide to the next. The scenery stays; the words leave and the new ones glide in. */
+function turn(before, after, step) {
+  const forward = step === 1;
+  const sinks = forward ? "dig" in after.dataset : step === -1 && "rise" in before.dataset;
+  const climbs = forward ? "rise" in after.dataset : step === -1 && "dig" in before.dataset;
+  before.classList.add("is-leaving");
+  cleanups.push(() => before.classList.remove("is-leaving"));
+  if (sinks || climbs) {
+    const way = sinks ? 1 : -1;
+    play(before, [{ transform: "none" }, { transform: `translateY(${-100 * way}%)` }], { ...TRAVEL, fill: "both" });
+    play(after, [{ transform: `translateY(${100 * way}%)` }, { transform: "none" }], TRAVEL).finished.then(() => before.classList.remove("is-leaving"), () => {});
+    if (forward) build(after, 800);
+    return;
+  }
+  const way = Math.sign(step);
+  play(after, [{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: "ease-out" });
+  for (const part of before.querySelectorAll(":scope > :not(.notes)")) {
+    play(part, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: "ease-out", fill: "both" });
+  }
+  for (const part of after.querySelectorAll(":scope > :not(.notes, .num)")) {
+    play(part, [{ translate: `${56 * way}px 0` }, { translate: "0 0" }], { duration: 620 });
+  }
+  const timer = setTimeout(() => before.classList.remove("is-leaving"), 400);
+  cleanups.push(() => clearTimeout(timer));
+  if (forward) build(after, 160);
+}
+
+/* Extra motion on the slides where it explains something. It plays only on the way forward. */
+const rise = [{ opacity: 0, translate: "0 32px" }, { opacity: 1, translate: "0 0" }];
+const fade = [{ opacity: 0 }, { opacity: 1 }];
+const draw = [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }];
+const BUILDS = {
+  problem: [[".three > div", rise, { gap: 140 }]],
+  idea: [[".step-art", [{ opacity: 0, scale: .9 }, { opacity: 1, scale: 1 }], { gap: 180, duration: 700 }], [".three h3, .three p", fade, { gap: 60, delay: 250 }]],
+  // Each capsule drops into its hole.
+  bury: [[".sprite", [{ opacity: 0, translate: "0 -190px" }, { opacity: 1, offset: .3 }, { opacity: 1, translate: "0 0" }], { gap: 180, duration: 850, easing: "cubic-bezier(.5, 0, .15, 1)" }]],
+  screens: [[".wide", rise, { duration: 600 }], [".tall", [{ opacity: 0, translate: "0 140px" }, { opacity: 1, translate: "0 0" }], { delay: 200, duration: 750 }]],
+  // And here one comes up.
+  unearth: [[".sprite", [{ translate: "0 110px" }, { translate: "0 0" }], { duration: 1100 }], ["li", rise, { gap: 80 }]],
+  // The request travels: each part appears when it gets there.
+  request: [["[data-hop]", [{ opacity: 0, translate: "-24px 0" }, { opacity: 1, translate: "0 0" }], { gap: 150, duration: 500 }]],
+  locks: [[".locks > div", rise, { gap: 240, duration: 600 }]],
+  tables: [[".hub", [{ opacity: 0, scale: .9 }, { opacity: 1, scale: 1 }], { gap: 100 }], [".links path", draw, { delay: 250, duration: 900, easing: "ease-in-out" }], [".ent:not(.hub), .links circle, .lab", fade, { delay: 650, gap: 35 }]],
+  steps: [["ol li", [{ opacity: 0, translate: "-24px 0" }, { opacity: 1, translate: "0 0" }], { gap: 130 }]],
+  grow: [[".bars div", [{ scale: "1 0" }, { scale: "1 1" }], { gap: 80, duration: 700 }], [".bars b", fade, { gap: 80, delay: 500 }]],
 };
-const STAGES = [
-  { pm: ['INITIAL', 'STAGE'], label: 'Initial', layer: 'Browser pages',      sub: 'HTML, CSS, JS, localStorage',      c: [0, 0, 0, 1866] },
-  { pm: ['STAGE', '2'], label: 'Stage 2', layer: 'FastAPI services',   sub: 'routers, schemas, in-memory store', c: [18, 10, 0, 2699] },
-  { pm: ['STAGE', '3'], label: 'Stage 3', layer: 'Connected front end', sub: 'API client, iTunes, demo',       c: [26, 12, 0, 3199] },
-  { pm: ['STAGE', '4'], label: 'Stage 4', layer: 'PostgreSQL',         sub: 'SQLAlchemy 2, Alembic, notes',      c: [30, 15, 3, 3647] },
-  { pm: ['STAGE', '5'], label: 'Stage 5', layer: 'Looking back',       sub: 'predictions, reflections, archive', c: [30, 15, 3, 3776] },
-  { pm: ['STAGE', '6'], label: 'Stage 6', layer: 'Accounts',           sub: 'JWT, bcrypt, roles, ownership',     c: [59, 18, 4, 4477] },
-  { pm: ['FINAL', 'STAGE'], label: 'Final', layer: 'Social airmail',     sub: 'friends, media, Google, Docker',    c: [139, 46, 11, 11369] }, // final stage, now
-];
-const NOW = STAGES[STAGES.length - 1].c;
-Object.assign(STATS, { tests: NOW[0], endpoints: NOW[1], tables: NOW[2], lines: NOW[3] });
-const COUNTER_LABELS = ['tests', 'endpoints', 'tables', 'lines'];
-const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const fmt = (n) => Math.round(n).toLocaleString('en-US');
-
-/* Postmark SVG used on each stage slide */
-function postmark([top, bottom], id) {
-  return `<svg class="postmark stage-pm" viewBox="0 0 230 230" fill="none" stroke="currentColor" aria-hidden="true">
-    <defs><path id="pm${id}" d="M115 115 m-80 0 a80 80 0 1 1 160 0 a80 80 0 1 1 -160 0"/></defs>
-    <g class="ring"><circle cx="115" cy="115" r="106" stroke-width="5"/><circle cx="115" cy="115" r="58" stroke-width="3"/>
-    <text font-family="Big Shoulders Display" font-weight="800" font-size="25" fill="currentColor" stroke="none" letter-spacing="3"><textPath href="#pm${id}">TIME CAPSULE ✦ STAGE ${id} OF 7 ✦ </textPath></text>
-    <text x="115" y="${top.length > 6 ? 118 : 122}" text-anchor="middle" font-family="Big Shoulders Display" font-weight="900" font-size="${top.length > 6 ? 30 : 38}" fill="currentColor" stroke="none">${top}</text>
-    <text x="115" y="150" text-anchor="middle" font-family="Big Shoulders Display" font-weight="800" font-size="26" fill="currentColor" stroke="none">${bottom}</text></g></svg>`;
-}
-
-/* Route across the top of each stage slide: the timeline that builds */
-function route(k) {
-  const W = 1620, pad = 30, step = (W - pad * 2) / (STAGES.length - 1);
-  const x = (i) => pad + i * step;
-  let s = `<svg class="journey-route" viewBox="0 0 ${W} 110" aria-hidden="true">`;
-  s += `<path d="M${x(0)} 30 H${x(6)}" stroke="rgba(163,173,196,.28)" stroke-width="3" stroke-dasharray="4 12" fill="none"/>`;
-  if (k > 1) s += `<path d="M${x(0)} 30 H${x(k - 2)}" stroke="var(--blue-lift)" stroke-width="4" fill="none"/>`;
-  if (k > 1) s += `<path class="draw" style="--d:.15s;--dur:.9s" d="M${x(k - 2)} 30 H${x(k - 1)}" stroke="var(--red-lift)" stroke-width="4" fill="none"/>`;
-  STAGES.forEach((st, i) => {
-    const on = i < k, cur = i === k - 1;
-    s += `<circle cx="${x(i)}" cy="30" r="${cur ? 13 : 9}" fill="${cur ? 'var(--red-lift)' : on ? 'var(--blue-lift)' : 'var(--night)'}" stroke="${on ? 'none' : 'rgba(163,173,196,.5)'}" stroke-width="3"/>`;
-    if (cur) s += `<circle cx="${x(i)}" cy="30" r="22" fill="none" stroke="var(--red-lift)" stroke-width="2" opacity=".6"/>`;
-    s += `<text x="${x(i)}" y="86" text-anchor="middle" class="${on ? 'on' : ''}">${st.label}</text>`;
-  });
-  return s + '</svg>';
-}
-
-/* The layer stack that grows one stage at a time */
-function stack(k) {
-  return STAGES.map((st, i) => {
-    if (i < k - 1) return `<div class="layer done"><div><div class="ln">${st.layer}</div><div class="ls">${st.sub}</div></div><span class="ld">${st.label}</span></div>`;
-    if (i === k - 1) return `<div class="layer now"><div><div class="ln">${st.layer}</div><div class="ls">${st.sub}</div></div><span class="ld">${st.label}</span></div>`;
-    return `<div class="layer ghost"></div>`;
-  }).join('');
-}
-
-function counters(k) {
-  const now = STAGES[k - 1].c, prev = k > 1 ? STAGES[k - 2].c : [0, 0, 0, 0];
-  const asOf = k === STAGES.length ? `<div class="asof">final stage, today</div>` : '';
-  return `<div class="counters r" style="--d:.8s">` + now.map((v, i) =>
-    `<div><span class="count" data-from="${prev[i]}" data-to="${v}">${fmt(v)}</span><span>${COUNTER_LABELS[i]}</span></div>`).join('') + asOf + '</div>';
-}
-
-function buildStages() {
-  document.querySelectorAll('.s-stage').forEach((sl) => {
-    const k = +sl.dataset.stage;
-    sl.querySelector('[data-route]').outerHTML = route(k);
-    sl.querySelector('[data-pm]').outerHTML = postmark(STAGES[k - 1].pm, k);
-    sl.querySelector('[data-ctr]').outerHTML = counters(k);
-    sl.querySelector('[data-stack]').outerHTML = `<div class="stack">${stack(k)}</div>`;
-  });
-}
-
-/* Growth tiles: big count and mini bar chart per metric, both from STAGES
-   (single series, no legend; hover shows values) */
-function buildGrowth() {
-  const dates = STAGES.map((s) => s.label);
-  document.querySelectorAll('.tile[data-metric]').forEach((t) => {
-    const m = +t.dataset.metric, vals = STAGES.map((s) => s.c[m]), max = Math.max(...vals);
-    const count = t.querySelector('.count');
-    count.dataset.to = vals[vals.length - 1];
-    count.textContent = fmt(vals[vals.length - 1]);
-    const b = t.querySelector('.bars');
-    b.innerHTML = vals.map((v, i) => `<i style="--h:${(v / max) * 100}%" title="${dates[i]}: ${fmt(v)} ${b.dataset.unit}"></i>`).join('');
-  });
-}
-
-/* Any element with data-stat="tests|endpoints|tables|lines|migrations|countedAt" shows that STATS value */
-function fillStats() {
-  document.querySelectorAll('[data-stat]').forEach((el) => {
-    const v = STATS[el.dataset.stat];
-    if (v !== undefined) el.textContent = typeof v === 'number' ? fmt(v) : v;
-  });
-}
-
-/* Screenshot slots: show the CSS placeholder when img/<name>.png is missing */
-function wireShots() {
-  document.querySelectorAll('.shot img').forEach((img) => {
-    const slot = img.closest('.shot');
-    const set = () => slot.classList.toggle('missing', !(img.complete && img.naturalWidth > 0));
-    if (img.complete) set();
-    img.addEventListener('load', set);
-    img.addEventListener('error', set);
-  });
-}
-
-/* ===========================================
-   SLIDE PRESENTATION CONTROLLER
-   Keys: arrows, Space, PageUp/Down, Home/End, N notes, E edit, F fullscreen.
-   Also click (left quarter = back), mouse wheel and touch swipe.
-   =========================================== */
-class SlidePresentation {
-  constructor() {
-    this.slides = [...document.querySelectorAll('.slide')];
-    this.stage = document.getElementById('deckStage');
-    this.current = 0;
-    this.lastWheel = 0;
-    this.addChrome();
-    this.measureStrokes();
-    this.setupStageScale();
-    this.setupKeyboardNav();
-    this.setupPointerNav();
-    this.setupTouchNav();
-    const fromHash = parseInt(location.hash.slice(1), 10);
-    this.showSlide(Number.isFinite(fromHash) ? fromHash - 1 : 0);
-    window.addEventListener('hashchange', () => {
-      const n = parseInt(location.hash.slice(1), 10);
-      if (Number.isFinite(n) && n - 1 !== this.current) this.showSlide(n - 1);
-    });
-  }
-
-  /* Page numbers and the small brand mark, inside every slide except title and close */
-  addChrome() {
-    const total = this.slides.length;
-    this.slides.forEach((sl, i) => {
-      if (i === 0 || i === total - 1 || sl.querySelector('.chrome')) return;
-      const c = document.createElement('div');
-      c.className = 'chrome';
-      c.innerHTML = `<span class="mini"><i></i>Time Capsule</span><span class="pg">${String(i + 1).padStart(2, '0')}</span>`;
-      sl.appendChild(c);
-    });
-  }
-
-  /* Give every .draw path its real length so stroke animations are exact */
-  measureStrokes() {
-    document.querySelectorAll('.draw, .packet').forEach((p) => {
-      try { p.style.setProperty('--len', Math.ceil(p.getTotalLength()) + 'px'); } catch (e) { /* not a geometry element */ }
-    });
-  }
-
-  setupStageScale() {
-    const scale = () => {
-      const f = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
-      const x = (window.innerWidth - 1920 * f) / 2, y = (window.innerHeight - 1080 * f) / 2;
-      this.stage.style.transform = `translate(${x}px, ${y}px) scale(${f})`;
-    };
-    scale();
-    window.addEventListener('resize', scale);
-  }
-
-  setupKeyboardNav() {
-    document.addEventListener('keydown', (e) => {
-      if (e.target.isContentEditable || e.ctrlKey || e.metaKey || e.altKey) return;
-      const k = e.key;
-      if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(k)) { e.preventDefault(); this.next(); }
-      else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); this.prev(); }
-      else if (k === 'Home') this.showSlide(0);
-      else if (k === 'End') this.showSlide(this.slides.length - 1);
-      else if (k === 'n' || k === 'N') notes.toggle();
-      else if (k === 'f' || k === 'F') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); }
-    });
-    document.getElementById('prevBtn').addEventListener('click', () => this.prev());
-    document.getElementById('nextBtn').addEventListener('click', () => this.next());
-    document.getElementById('notesBtn').addEventListener('click', () => notes.toggle());
-  }
-
-  setupPointerNav() {
-    document.querySelector('.deck-viewport').addEventListener('click', (e) => {
-      if (editor.isActive || e.target.closest('a, button, [contenteditable="true"]')) return;
-      if (window.getSelection && String(window.getSelection())) return;
-      e.clientX < window.innerWidth * 0.25 ? this.prev() : this.next();
-    });
-    window.addEventListener('wheel', (e) => {
-      if (editor.isActive || Math.abs(e.deltaY) < 25) return;
-      const now = Date.now();
-      if (now - this.lastWheel < 800) return;
-      this.lastWheel = now;
-      e.deltaY > 0 ? this.next() : this.prev();
-    }, { passive: true });
-  }
-
-  setupTouchNav() {
-    let sx = 0, sy = 0;
-    document.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
-    document.addEventListener('touchend', (e) => {
-      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
-      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) dx < 0 ? this.next() : this.prev();
-    }, { passive: true });
-  }
-
-  next() { this.showSlide(this.current + 1); }
-  prev() { this.showSlide(this.current - 1); }
-
-  showSlide(index) {
-    this.current = Math.max(0, Math.min(index, this.slides.length - 1));
-    this.slides.forEach((sl, i) => {
-      const on = i === this.current;
-      sl.classList.toggle('active', on);
-      sl.classList.toggle('visible', on);
-      sl.setAttribute('aria-hidden', on ? 'false' : 'true');
-    });
-    const n = this.current + 1, total = this.slides.length;
-    document.getElementById('progressBar').style.width = `${(n / total) * 100}%`;
-    document.getElementById('pageOut').textContent = `${n} / ${total}`;
-    if (location.hash !== `#${n}`) history.replaceState(null, '', `#${n}`);
-    this.tickCounters(this.slides[this.current]);
-    notes.render(this.slides[this.current], n, total);
-  }
-
-  /* Counter tick-up: from data-from (default 0) to data-to */
-  tickCounters(slide) {
-    slide.querySelectorAll('.count[data-to]').forEach((el) => {
-      const to = +el.dataset.to, from = +(el.dataset.from || 0);
-      if (reduceMotion || from === to) { el.textContent = fmt(to); return; }
-      const t0 = performance.now() + 500, dur = 1300;
-      el.textContent = fmt(from);
-      const step = (t) => {
-        const p = Math.min(1, Math.max(0, (t - t0) / dur));
-        el.textContent = fmt(from + (to - from) * (1 - Math.pow(1 - p, 3)));
-        if (p < 1) requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
+function build(slide, start) {
+  for (const [selector, keyframes, { gap = 0, delay = 0, duration = 500, easing = OUT }] of BUILDS[slide.dataset.build] ?? []) {
+    let parts = [...slide.querySelectorAll(selector)];
+    if (slide.dataset.build === "request") parts.sort((one, two) => one.dataset.hop - two.dataset.hop);
+    parts.forEach((part, i) => {
+      const order = part.dataset.hop ? Number(part.dataset.hop) : i;
+      play(part, keyframes, { delay: start + delay + order * gap, duration, easing });
     });
   }
 }
 
-/* ===========================================
-   SPEAKER NOTES
-   Source of truth: the <!-- NOTES: ... --> comment inside each slide.
-   Toggle the overlay with N.
-   =========================================== */
-const notes = {
-  panel: document.getElementById('notesPanel'),
-  open: false,
-  textOf(slide) {
-    for (const node of slide.childNodes) {
-      if (node.nodeType === Node.COMMENT_NODE && node.nodeValue.trim().startsWith('NOTES:')) return node.nodeValue.trim().slice(6).trim();
-    }
-    return 'No notes for this slide.';
-  },
-  render(slide, n, total) {
-    document.getElementById('notesTitle').textContent = `${n} / ${total}  ${slide.dataset.title || ''}`;
-    document.getElementById('notesText').textContent = this.textOf(slide);
-  },
-  toggle() { this.open = !this.open; this.panel.classList.toggle('open', this.open); },
-};
+function show(index, { announce = true } = {}) {
+  const next = Math.min(Math.max(index, 0), slides.length - 1);
+  if (next === current) return;
+  const before = slides[current];
+  const after = slides[next];
+  const step = next - current;
+  settle();
+  before?.classList.remove("on");
+  after.classList.add("on");
+  if (before && !calm.matches && !presenter) turn(before, after, step);
+  slides.forEach((slide, i) => slide.setAttribute("aria-hidden", String(i !== next)));
+  current = next;
+  history.replaceState(null, "", `#${next + 1}`);
+  document.getElementById("bar").style.width = `${Math.min(100, ((next + 1) / main) * 100)}%`;
+  const line = document.createElement("b");
+  line.textContent = `${after.dataset.by}: `;
+  panel.replaceChildren(line, notesOf(after));
+  if (presenter) renderPresenter();
+  if (announce) channel?.postMessage(next);
+}
 
-/* ===========================================
-   INLINE EDITING
-   Hover the top-left corner or press E. Edits autosave to
-   localStorage; Ctrl+S downloads the edited HTML file.
-   =========================================== */
-const EDIT_SELECTOR = '.slide h1, .slide h2, .slide h3, .slide p, .slide li, .slide .txt, .slide .lbl, .slide .cap b';
-const STORE_KEY = 'tc-defense-edits-v1';
-function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1600); }
-const editor = {
-  isActive: false,
-  els() { return [...document.querySelectorAll(EDIT_SELECTOR)]; },
-  load() {
-    let saved = null;
-    try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { saved = null; }
-    if (!saved) return;
-    const els = this.els();
-    Object.entries(saved).forEach(([i, html]) => { if (els[i]) els[i].innerHTML = html; });
-  },
-  save() {
-    const out = {};
-    this.els().forEach((el, i) => { if (el.dataset.orig !== undefined && el.innerHTML !== el.dataset.orig) out[i] = el.innerHTML; });
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(out)); } catch (e) { /* storage unavailable */ }
-  },
-  toggleEditMode() {
-    this.isActive = !this.isActive;
-    document.body.classList.toggle('editing', this.isActive);
-    document.getElementById('editToggle').classList.toggle('active', this.isActive);
-    document.getElementById('editToggle').textContent = this.isActive ? 'Done' : 'Edit';
-    this.els().forEach((el) => {
-      if (this.isActive) { if (el.dataset.orig === undefined) el.dataset.orig = el.innerHTML; el.setAttribute('contenteditable', 'true'); }
-      else el.removeAttribute('contenteditable');
-    });
-    if (!this.isActive) this.save();
-    toast(this.isActive ? 'Edit mode: click any text' : 'Edits saved in this browser');
-  },
-  download() {
-    this.save();
-    const clone = document.documentElement.cloneNode(true);
-    clone.querySelectorAll('[contenteditable]').forEach((el) => el.removeAttribute('contenteditable'));
-    clone.querySelectorAll('[data-orig]').forEach((el) => el.removeAttribute('data-orig'));
-    clone.querySelector('body').classList.remove('editing');
-    clone.querySelectorAll('.slide').forEach((s, i) => { s.classList.toggle('active', i === 0); s.classList.toggle('visible', i === 0); });
-    const blob = new Blob(['<!DOCTYPE html>\n' + clone.outerHTML], { type: 'text/html' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = 'defense.html'; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    toast('Saved a copy as defense.html');
-  },
-};
-(function setupEditUI() {
-  const hotzone = document.querySelector('.edit-hotzone'), btn = document.getElementById('editToggle');
-  let hideTimeout = null;
-  const hideSoon = () => { hideTimeout = setTimeout(() => { if (!editor.isActive) btn.classList.remove('show'); }, 400); };
-  hotzone.addEventListener('mouseenter', () => { clearTimeout(hideTimeout); btn.classList.add('show'); });
-  hotzone.addEventListener('mouseleave', hideSoon);
-  btn.addEventListener('mouseenter', () => clearTimeout(hideTimeout));
-  btn.addEventListener('mouseleave', hideSoon);
-  hotzone.addEventListener('click', (e) => { e.stopPropagation(); editor.toggleEditMode(); });
-  btn.addEventListener('click', (e) => { e.stopPropagation(); editor.toggleEditMode(); });
-  document.addEventListener('keydown', (e) => {
-    if ((e.key === 'e' || e.key === 'E') && !e.target.isContentEditable && !e.ctrlKey && !e.metaKey) editor.toggleEditMode();
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); editor.download(); }
-    if (e.key === 'Escape' && editor.isActive) editor.toggleEditMode();
-  });
-  document.addEventListener('input', (e) => { if (e.target.isContentEditable) editor.save(); });
-})();
+function fit() {
+  const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
+  stage.style.transform = `translate(${(innerWidth - 1920 * scale) / 2}px, ${(innerHeight - 1080 * scale) / 2}px) scale(${scale})`;
+}
 
-/* ===========================================
-   BOOT
-   =========================================== */
-buildStages();
-buildGrowth();
-fillStats();
-wireShots();
-editor.load();
-const deck = new SlidePresentation();
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => deck.measureStrokes());
+/* The presenter window: this same file with ?presenter, kept in step by the channel. */
+const started = Date.now();
+function renderPresenter() {
+  const slide = slides[current];
+  const following = slides[current + 1];
+  const set = (id, text) => { document.getElementById(id).textContent = text; };
+  set("p-count", `Slide ${current + 1} of ${slides.length}`);
+  set("p-title", slide.dataset.title);
+  set("p-by", `${slide.dataset.by}${slide.dataset.min ? `, about ${Math.round(slide.dataset.min * 6) * 10} seconds` : ""}`);
+  set("p-notes", notesOf(slide));
+  set("p-next", following ? `Next: ${following.dataset.title} (${following.dataset.by})` : "Last slide");
+}
+if (presenter) {
+  stage.remove();
+  document.getElementById("bar").hidden = true;
+  const view = document.createElement("div");
+  view.className = "presenter";
+  view.innerHTML = '<header><span id="p-count"></span><span id="p-clock">0:00</span></header><h1 id="p-title"></h1><p class="by" id="p-by"></p><p id="p-notes" style="margin-top:20px"></p><footer id="p-next"></footer>';
+  document.body.append(view);
+  document.body.style.overflow = "auto";
+  setInterval(() => {
+    const seconds = Math.floor((Date.now() - started) / 1000);
+    document.getElementById("p-clock").textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  }, 500);
+}
+
+channel?.addEventListener("message", ({ data }) => show(data, { announce: false }));
+addEventListener("resize", fit);
+addEventListener("hashchange", () => show(fromHash()));
+addEventListener("keydown", (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  const move = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, " ": 1, Enter: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1, Backspace: -1 }[event.key];
+  if (move) { event.preventDefault(); show(current + move); }
+  else if (event.key === "Home") show(0);
+  else if (event.key === "End") show(slides.length - 1);
+  else if (event.code === "KeyN") panel.hidden = !panel.hidden;
+  else if (event.code === "KeyP" && !presenter) open(`?presenter#${current + 1}`, "time-capsule-presenter", "width=900,height=700");
+  else if (event.code === "KeyF") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+});
+stage.addEventListener("click", (event) => {
+  if (String(getSelection())) return;
+  show(current + (event.clientX < innerWidth / 4 ? -1 : 1));
+});
+let touchX = 0;
+addEventListener("touchstart", (event) => { touchX = event.touches[0].clientX; }, { passive: true });
+addEventListener("touchend", (event) => {
+  const moved = event.changedTouches[0].clientX - touchX;
+  if (Math.abs(moved) > 50) show(current + (moved < 0 ? 1 : -1));
+}, { passive: true });
+
+fit();
+show(fromHash());
 </script>
 </body>
 </html>
