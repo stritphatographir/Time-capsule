@@ -1,3 +1,4 @@
+import logging
 import os
 from typing import Literal
 
@@ -6,6 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel
+from sqlalchemy.exc import DataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.exceptions import AppError
@@ -14,6 +16,7 @@ from app.routers import auth, capsules, media, recipients, social, songs
 from app.services.rate_limit import AuthRateLimiter, client_ip
 from app.upload_limits import UploadBodyLimit
 
+logger = logging.getLogger(__name__)
 app = FastAPI(
     title="Time Capsule API",
     version="1.0.0",
@@ -83,6 +86,13 @@ async def handle_app_error(request: Request, exc: AppError):
     # У ошибок 401 есть заголовок WWW-Authenticate, у остальных headers нет.
     headers = getattr(exc, "headers", None)
     return JSONResponse(status_code=exc.status_code, content=error_body(exc.code, exc.message, getattr(exc, "fields", None)), headers=headers)
+
+
+@app.exception_handler(DataError)
+async def handle_data_error(request: Request, exc: DataError):
+    # PostgreSQL rejected a value Python accepts: an id past 2**31, a NUL byte in text.
+    logger.warning("Rejected %s %s: %s", request.method, request.url.path, exc.orig)
+    return JSONResponse(status_code=422, content=error_body("validation_error", "The request is not valid."))
 
 
 @app.exception_handler(RequestValidationError)

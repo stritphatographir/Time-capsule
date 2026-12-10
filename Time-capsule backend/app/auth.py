@@ -5,7 +5,7 @@ from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.database import DB
-from app.exceptions import NotAuthenticatedError, PermissionDeniedError
+from app.exceptions import NotAuthenticatedError
 from app.models import User
 from app.security import decode_access_token
 
@@ -37,11 +37,3 @@ def get_current_user(user: OptionalUser) -> User:
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
-
-def require_admin(user: CurrentUser) -> User:
-    if user.role != "admin":
-        raise PermissionDeniedError("Administrator access required.")
-    return user
-
-
-AdminUser = Annotated[User, Depends(require_admin)]

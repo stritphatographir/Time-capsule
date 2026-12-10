@@ -1,8 +1,9 @@
 from datetime import datetime
 from enum import Enum
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
-from pydantic import ConfigDict, Field, model_validator
+from pydantic import BeforeValidator, ConfigDict, Field, model_validator
 
 from app.schemas.base import CamelModel
 from app.schemas.user import UserCard
@@ -38,11 +39,33 @@ class CapsuleStatus(str, Enum):
     opened = "opened"
 
 
+APPLE_MEDIA_DOMAINS = ("apple.com", "mzstatic.com")
+
+
+def apple_media_url(value: object) -> str | None:
+    """Keep only links to Apple's media servers: the page loads them straight into <img> and <audio>."""
+    if not isinstance(value, str) or len(value) > 1000:
+        return None
+    try:
+        url = urlsplit(value)
+        host = url.hostname or ""
+        if url.scheme != "https" or url.username is not None or url.port not in (None, 443):
+            return None
+    except ValueError:
+        return None
+    if any(host == domain or host.endswith(f".{domain}") for domain in APPLE_MEDIA_DOMAINS):
+        return value
+    return None
+
+
+MediaUrl = Annotated[str | None, BeforeValidator(apple_media_url)]
+
+
 class Song(CamelModel):
     title: str = Field(min_length=1, max_length=200)
     artist: str = Field(min_length=1, max_length=200)
-    preview_url: str | None = Field(default=None, max_length=1000)
-    artwork: str | None = Field(default=None, max_length=1000)
+    preview_url: MediaUrl = None
+    artwork: MediaUrl = None
 
 
 class CapsuleCreate(CamelModel):

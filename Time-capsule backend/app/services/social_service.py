@@ -17,15 +17,14 @@ def search_users(db, prefix):
 
 def profile(db, viewer, username):
     target = friend_service.find_user(db, username)
-    available = (Capsule.owner_id == target.id, capsule_service.visible_capsules(viewer))
+    available = [Capsule.owner_id == target.id, capsule_service.visible_capsules(viewer)]
+    if viewer.id != target.id:
+        available.append(Capsule.visibility != "private")
     opened = Capsule.opened_at.is_not(None)
     sealed_count, opened_count = db.execute(select(
         func.count().filter(~opened), func.count().filter(opened),
     ).where(*available)).one()
-    album = select(Capsule).options(*capsule_service.CARD_LOADERS).where(*available, opened)
-    if viewer.id != target.id:
-        album = album.where(Capsule.visibility != "private")
-    cards = db.scalars(album.order_by(
+    cards = db.scalars(select(Capsule).options(*capsule_service.CARD_LOADERS).where(*available, opened).order_by(
         Capsule.opened_at.desc(), Capsule.id.desc(),
     ).limit(50)).all()
     now = utcnow()

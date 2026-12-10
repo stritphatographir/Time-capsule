@@ -38,8 +38,6 @@ class UserRegister(CamelModel):
         # bcrypt читает только первые 72 байта, а русские буквы занимают по 2 байта.
         if len(value.encode()) > 72:
             raise ValueError("Password must be at most 72 bytes long.")
-        if value.strip() != value or not value.strip():
-            raise ValueError("Password must not start or end with spaces.")
         return value
 
 

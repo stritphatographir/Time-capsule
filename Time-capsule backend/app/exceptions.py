@@ -75,6 +75,11 @@ class PermissionDeniedError(AppError):
     code = "forbidden"
 
 
+class GoogleUnavailableError(AppError):
+    status_code = 503
+    code = "google_unavailable"
+
+
 class DuplicateUserError(AppError):
     status_code = 409
     code = "duplicate_user"

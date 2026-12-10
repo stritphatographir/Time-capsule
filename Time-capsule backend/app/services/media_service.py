@@ -27,8 +27,8 @@ def get_avatar(db, filename):
 
 def add_media(db, capsule_id, user, file):
     row = capsule_service.get_record(db, capsule_id, lock=True)
-    if row.owner_id != user.id and "contributor" not in capsule_service.member_roles(row, user):
-        raise PermissionDeniedError("Only the owner or a contributor can upload media.")
+    if user.role != "admin" and row.owner_id != user.id and "contributor" not in capsule_service.member_roles(row, user):
+        raise PermissionDeniedError("Only the owner, a contributor or an admin can upload media.")
     capsule_service.require_sealed(row)
     count = db.scalar(select(func.count()).select_from(Media).where(Media.capsule_id == capsule_id))
     if count >= 10:
@@ -68,8 +68,8 @@ def delete_media(db, media_id, user):
     media = db.get(Media, media_id, populate_existing=True)
     if media is None:
         raise NotFoundError("Media not found.")
-    if user.id not in (row.owner_id, media.uploader_id):
-        raise PermissionDeniedError("Only the owner or uploader can delete media.")
+    if user.role != "admin" and user.id not in (row.owner_id, media.uploader_id):
+        raise PermissionDeniedError("Only the owner, the uploader or an admin can delete media.")
     capsule_service.require_sealed(row)
     filename = media.filename
     db.delete(media)

@@ -2,15 +2,15 @@ import os
 import re
 from functools import lru_cache
 
+from google.auth.exceptions import GoogleAuthError, TransportError
 from google.auth.transport.requests import Request
 from google.oauth2 import id_token
-from fastapi import HTTPException
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.exceptions import DuplicateUserError, InvalidCredentialsError
+from app.exceptions import DuplicateUserError, GoogleUnavailableError, InvalidCredentialsError
 from app.models import User
 from app.schemas.user import UserLogin, UserRegister
 from app.security import create_access_token, hash_password, verify_password
@@ -60,7 +60,7 @@ def update_profile(db, user, payload):
 def login_google(db: Session, credential: str) -> tuple[str, User]:
     client_id = os.getenv("GOOGLE_CLIENT_ID")
     if not client_id:
-        raise HTTPException(status_code=503, detail="Google sign-in is not configured.")
+        raise GoogleUnavailableError("Google sign-in is not configured.")
     try:
         claims = id_token.verify_oauth2_token(credential, Request(), audience=client_id)
         if (claims.get("iss") not in ("accounts.google.com", "https://accounts.google.com")
@@ -70,7 +70,9 @@ def login_google(db: Session, credential: str) -> tuple[str, User]:
                 or not isinstance(claims.get("email"), str)
                 or "@" not in claims["email"] or len(claims["email"]) > 254):
             raise ValueError("Invalid Google claims")
-    except ValueError:
+    except TransportError:
+        raise GoogleUnavailableError("Google is not responding. Try again in a moment.") from None
+    except (GoogleAuthError, ValueError):
         raise InvalidCredentialsError("Invalid Google credential.") from None
     subject, email = claims["sub"], claims["email"].lower()
     user = db.scalar(select(User).where(User.google_sub == subject))

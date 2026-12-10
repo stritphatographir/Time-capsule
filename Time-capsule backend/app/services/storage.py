@@ -87,7 +87,7 @@ def save_upload(file: UploadFile, *, images_only=False):
                     raise UploadTooLargeError(f"Uploads may be at most {limit // MIB} MB.")
                 output.write(chunk)
                 chunk = file.file.read(CHUNK_SIZE)
-    except (OSError, UploadTooLargeError):
+    except Exception:
         remove_file(filename)
         raise
     return filename, mime, size

@@ -34,7 +34,10 @@ def _as_utc(value: datetime) -> datetime:
     """Дату без часового пояса считаем заданной в UTC."""
     if value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)
+    try:
+        return value.astimezone(timezone.utc)
+    except OverflowError:
+        raise InvalidOpenDateError("Choose a date within the next 50 years.") from None
 
 
 def _check_open_at(open_at: datetime) -> None:
@@ -44,7 +47,6 @@ def _check_open_at(open_at: datetime) -> None:
         raise InvalidOpenDateError(f"The opening date must be at least {seconds} seconds from now.")
     if open_at > now + MAX_LEAD:
         raise InvalidOpenDateError("Choose a date within the next 50 years.")
-
 
 
 def get_record(db: Session, capsule_id: int, *, lock=False) -> Capsule:
@@ -255,7 +257,9 @@ def note_count(db, capsule_id):
 
 def capsule_detail(db, row, now, user):
     data = capsule_card(db, row, now, user)
-    data["members"] = sorted(row.members, key=lambda member: (member.user_id, member.role))
+    data["members"] = db.scalars(select(CapsuleMember).options(selectinload(CapsuleMember.user)).where(
+        CapsuleMember.capsule_id == row.id,
+    ).order_by(CapsuleMember.user_id, CapsuleMember.role)).all()
     data["media"] = []
     if row.opened_at is None:
         return {**data, "note_count": note_count(db, row.id), "notes": []}

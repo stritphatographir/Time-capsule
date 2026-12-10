@@ -1,6 +1,4 @@
 """Read song metadata and stream previews from the iTunes catalog."""
-from urllib.parse import urlsplit
-
 from httpx import AsyncClient, HTTPError
 from pydantic import ValidationError
 
@@ -9,22 +7,6 @@ from app.schemas.capsule import Song
 
 SEARCH_URL = "https://itunes.apple.com/search"
 RESULT_LIMIT = 8
-APPLE_MEDIA_DOMAINS = ("apple.com", "mzstatic.com")
-
-
-def _media_url(value: object) -> str | None:
-    if not isinstance(value, str) or len(value) > 1000:
-        return None
-    try:
-        url = urlsplit(value)
-        host = url.hostname or ""
-        if url.scheme != "https" or url.username is not None or url.port not in (None, 443):
-            return None
-    except ValueError:
-        return None
-    if any(host == domain or host.endswith(f".{domain}") for domain in APPLE_MEDIA_DOMAINS):
-        return value
-    return None
 
 
 async def search_itunes(term: str) -> list[Song]:
@@ -58,8 +40,8 @@ async def search_itunes(term: str) -> list[Song]:
             song = Song(
                 title=result.get("trackName"),
                 artist=result.get("artistName"),
-                preview_url=_media_url(result.get("previewUrl")),
-                artwork=_media_url(result.get("artworkUrl100")) or _media_url(result.get("artworkUrl60")),
+                preview_url=result.get("previewUrl"),
+                artwork=result.get("artworkUrl100") or result.get("artworkUrl60"),
             )
         except ValidationError:
             continue
