@@ -1,5 +1,5 @@
 import { currentUser, errorText, requestApi, requireAuth, sendJson } from "./api.js";
-import { button, el, emptyState, person, showList, timeTag } from "./ui.js";
+import { button, confirmDialog, el, emptyState, person, showList, timeTag } from "./ui.js";
 import "./nav.js";
 
 const $ = (id) => document.getElementById(id);
@@ -10,11 +10,12 @@ let self;
 let friendData;
 let people = [];
 
+// An operation that returns false was called off by the reader.
 function action(label, operation, success, className = "button button-secondary button-small") {
   const control = button(label, async () => {
     control.disabled = true;
     try {
-      await operation();
+      if (await operation() === false) return;
       feedback.textContent = success;
       await load();
     } catch (error) {
@@ -51,10 +52,13 @@ function showSearch() {
 
 function friendTile(user) {
   const tile = el("div", "friend-tile");
-  const remove = action("Remove", () => {
-    if (!window.confirm(`Remove @${user.username} from your friends?`)) return Promise.reject(new Error("Friend kept."));
-    return requestApi(`/friends/${encodeURIComponent(user.username)}`, { method: "DELETE" });
-  }, "Friend removed.", "text-button is-danger");
+  const remove = action("Remove", async () => await confirmDialog({
+    title: `Remove @${user.username}?`,
+    body: "You’ll stop seeing each other’s capsules in the feed. You can send a new request later.",
+    confirm: "Remove friend",
+    cancel: "Keep friend",
+    danger: true,
+  }) && requestApi(`/friends/${encodeURIComponent(user.username)}`, { method: "DELETE" }), "Friend removed.", "text-button is-quiet");
   remove.setAttribute("aria-label", `Remove @${user.username} from friends`);
   tile.append(person(user, "lg"), remove);
   return tile;
@@ -87,6 +91,8 @@ async function load() {
     $("incoming").textContent = $("outgoing").textContent = `Couldn’t load requests. ${requests.reason.message}`;
   }
   if (people.length) showSearch();
+  $("friends-loading")?.remove();
+  for (const section of document.querySelectorAll("[data-after-load]")) section.hidden = false;
 }
 
 if (requireAuth()) {

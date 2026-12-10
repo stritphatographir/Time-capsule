@@ -1,135 +1,133 @@
-/* Airmail: tokens, reset and base type. */
+/* A paper-cut valley: tokens, capsule colours, reset and base type.
+   The scenery is rendered in img/scene. Light theme is its day, dark theme its night. */
 
 :root {
   color-scheme: light;
-  --paper: #EEF2F7;
-  --sheet: #FBFCFE;
-  --sheet-2: #E3E9F2;
-  --ink: #1D2742;
-  --ink-soft: #55607A;
-  --airmail-red: #CF3340;
-  --airmail-red-ink: #B52733;
-  --airmail-blue: #2B57A6;
-  --stamp-gold: #E2A631;
-  --gold-wash: #F8E7BD;
-  --gold-ink: #6B4A08;
-  --rule: #CBD3E1;
-  --on-accent: #FFFFFF;
-  --postmark-ink: rgba(29, 39, 66, .78);
-  --danger: #B52733;
-  --success: #1F7A5C;
+  --ground: #F3F9F6;
+  --sheet: #FFFFFF;
+  --ink: #12353D;
+  --soft: #4A656C;
+  --line: #CFE1DD;
+  --tint: #E3F0EC;
+  --accent: #1C6A70;
+  --accent-on: #FFFFFF;
+  --danger: #B3261B;
+  --danger-on: #FFFFFF;
+  --soil: #224750;
+  --sky-ink: #12353D;
 
-  --lift: 0 1px 0 rgba(29, 39, 66, .08), 0 8px 24px -12px rgba(29, 39, 66, .25);
-  --lift-strong: 0 1px 0 rgba(29, 39, 66, .1), 0 18px 40px -18px rgba(29, 39, 66, .45);
-  --stamp-shadow: drop-shadow(0 1px 0 rgba(29, 39, 66, .12)) drop-shadow(0 6px 10px rgba(29, 39, 66, .16));
+  /* The lamp: the one colour for the main action, on every background. */
+  --lamp: #FFC53D;
+  --lamp-on: #3A2500;
+  --cream: #FFF6E4;
 
-  --font-display: "Big Shoulders Display", "Arial Narrow", "Roboto Condensed", sans-serif;
-  --font-ui: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --valley: url("../img/scene/valley-day.webp");
+  --valley-tall: url("../img/scene/valley-day-tall.webp");
+  --strip: url("../img/scene/strip-day.webp");
+  --edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 80' preserveAspectRatio='none'%3E%3Cpath fill='%23F3F9F6' d='M0 34C180 4 330 10 520 34s330 34 520 12 280-30 400-14v48H0z'/%3E%3C/svg%3E");
+  --shadow: 0 1px 2px rgb(16 50 58 / .08), 0 4px 10px rgb(16 50 58 / .06), 0 16px 40px -12px rgb(16 50 58 / .18);
+  --shadow-big: 0 2px 6px rgb(8 30 36 / .14), 0 24px 70px -12px rgb(8 30 36 / .42);
+
+  --font-display: "Caprasimo", "Golos Text", Georgia, serif;
+  --font-ui: "Golos Text", system-ui, "Segoe UI", sans-serif;
   --font-letter: "Literata", Georgia, "Times New Roman", serif;
 
-  --step--1: .875rem;  /* 14 */
-  --step-0: 1rem;      /* 16 */
-  --step-1: 1.125rem;  /* 18 */
-  --step-2: 1.375rem;  /* 22 */
-  --step-3: 1.75rem;   /* 28 */
-  --step-4: 2.5rem;    /* 40 */
-  --step-5: 4rem;      /* 64 */
-  --step-6: 6rem;      /* 96 */
+  --small: .875rem;
+  --large: 1.1875rem;
 
-  --radius: 8px;
-  --radius-card: 6px;
-  --pill: 999px;
-  --gutter: clamp(16px, 4vw, 32px);
+  --radius: 14px;
+  --radius-big: 24px;
+  --gutter: clamp(16px, 4vw, 40px);
   --max: 1120px;
-  --airmail-stripe: repeating-linear-gradient(-45deg,
-    var(--airmail-red) 0 9px, var(--sheet) 9px 15px, var(--airmail-blue) 15px 24px, var(--sheet) 24px 30px);
+  --column: 720px;
+  --scene: 270px;
+  --scene-y: 46%;
+  --out: cubic-bezier(.23, 1, .32, 1);
+  --in-out: cubic-bezier(.77, 0, .175, 1);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #10182B;
-  --sheet: #18223A;
-  --sheet-2: #212D49;
-  --ink: #E8ECF5;
-  --ink-soft: #A3ADC4;
-  --airmail-red: #F05A63;
-  --airmail-red-ink: #F27A81;
-  --airmail-blue: #7FA6F0;
-  --stamp-gold: #F2BE55;
-  --gold-wash: #3A3015;
-  --gold-ink: #F6D58F;
-  --rule: #2E3B5A;
-  --on-accent: #10182B;
-  --postmark-ink: rgba(232, 236, 245, .72);
-  --danger: #F27A81;
-  --success: #6FD0A8;
-  --lift: 0 1px 0 rgba(0, 0, 0, .35), 0 10px 28px -14px rgba(0, 0, 0, .7);
-  --lift-strong: 0 1px 0 rgba(0, 0, 0, .4), 0 22px 44px -18px rgba(0, 0, 0, .8);
-  --stamp-shadow: drop-shadow(0 1px 0 rgba(0, 0, 0, .4)) drop-shadow(0 8px 12px rgba(0, 0, 0, .35));
+  --ground: #131937;
+  --sheet: #1D2550;
+  --ink: #F5F1E4;
+  --soft: #B4BCDC;
+  --line: #333D70;
+  --tint: #262F5F;
+  --accent: #A9B8FF;
+  --accent-on: #131937;
+  --danger: #FF938A;
+  --danger-on: #2B0503;
+  --soil: #1E2544;
+  --sky-ink: #FFF6E4;
+
+  --valley: url("../img/scene/valley-night.webp");
+  --valley-tall: url("../img/scene/valley-night-tall.webp");
+  --strip: url("../img/scene/strip-night.webp");
+  --edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 80' preserveAspectRatio='none'%3E%3Cpath fill='%23131937' d='M0 34C180 4 330 10 520 34s330 34 520 12 280-30 400-14v48H0z'/%3E%3C/svg%3E");
+  --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 16px 40px -12px rgb(0 0 0 / .5);
+  --shadow-big: 0 2px 6px rgb(0 0 0 / .4), 0 24px 70px -12px rgb(0 0 0 / .7);
 }
+
+/* Each capsule has a colour, and lies in soil that sets it off. --field matches the rendered soil. */
+[data-capsule] { --on: var(--cream); }
+[data-capsule="red"]    { --field: #367867; }
+[data-capsule="teal"]   { --field: #B25032; }
+[data-capsule="blue"]   { --field: #A15F27; }
+[data-capsule="violet"] { --field: #406779; }
+[data-capsule="gold"]   { --field: #7B3E5A; }
+[data-capsule="pink"]   { --field: #44548B; }
+/* Once opened it stands in daylight. */
+[data-capsule].is-opened { --field: #A0D2DE; --on: #12353D; }
 
 *, *::before, *::after { box-sizing: border-box; }
-
-html {
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-  scroll-padding-top: 88px;
-}
-
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 24px; background: var(--ground); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 body {
+  position: relative;
+  isolation: isolate;
   margin: 0;
   min-height: 100vh;
-  background: var(--paper);
+  min-height: 100dvh;
+  background: var(--ground);
   color: var(--ink);
-  font: 400 var(--step-0)/1.55 var(--font-ui);
-  -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  font: 400 1rem/1.55 var(--font-ui);
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
 }
-
 img, svg, video, audio { display: block; max-width: 100%; }
 audio { width: 100%; }
 button, input, select, textarea { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
+p, dl, dd { margin: 0; }
 
-h1, h2, h3 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 800;
-  line-height: 1.02;
-  letter-spacing: .005em;
-  text-wrap: balance;
-}
-h1 { font-size: clamp(2.5rem, 6vw, var(--step-5)); }
-h2 { font-size: var(--step-3); font-weight: 700; }
-h3 { font-size: var(--step-2); font-weight: 700; }
-p { margin: 0; }
+h1, h2, h3 { margin: 0; text-wrap: balance; overflow-wrap: break-word; }
+h1, h2, .display { font-family: var(--font-display); font-weight: 400; font-synthesis: none; letter-spacing: -.012em; }
+h1, .display { font-size: clamp(2.125rem, 4.4vw, 3.25rem); line-height: 1.08; }
+h2 { font-size: clamp(1.5rem, 2.4vw, 1.75rem); line-height: 1.2; }
+h3 { font: 700 1.125rem/1.3 var(--font-ui); }
 
-a { color: var(--airmail-blue); text-underline-offset: .18em; text-decoration-thickness: 1px; }
-a:hover { text-decoration-thickness: 2px; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+@media (hover: hover) { a:hover { text-decoration-thickness: 2px; } }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+::selection { background: var(--lamp); color: var(--lamp-on); }
 
-:focus-visible {
-  outline: 2px solid var(--airmail-blue);
-  outline-offset: 2px;
-  border-radius: 2px;
-}
-
-::selection { background: var(--airmail-blue); color: var(--on-accent); }
-
-/* Human writing is always set in Literata. */
-.letter, .handwritten {
-  font-family: var(--font-letter);
-  font-size: 1.1875rem;
-  line-height: 1.7;
-  max-width: 68ch;
-}
+/* Anything a person wrote is set in Literata. */
+.letter, .handwritten { font: 400 1.1875rem/1.7 var(--font-letter); max-width: 64ch; text-wrap: pretty; overflow-wrap: break-word; }
+.letter p + p { margin-top: 1em; }
 
 .visually-hidden {
   position: absolute !important;
-  width: 1px; height: 1px;
+  width: 1px;
+  height: 1px;
   overflow: hidden;
-  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Pages dissolve into one another, so the valley stays put while the content changes. */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .28s; }
+.is-turning::view-transition-old(root), .is-turning::view-transition-new(root) { animation-duration: .7s; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -138,4 +136,5 @@ a:hover { text-decoration-thickness: 2px; }
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
   }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

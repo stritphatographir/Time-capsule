@@ -8,7 +8,7 @@
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Literata:ital,opsz,wght@0,7..72,400;1,7..72,400&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Golos+Text:wght@400..900&family=Literata:opsz,wght@7..72,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -26,19 +26,20 @@
         </form>
         <section id="people-results" class="people-results"></section>
         <p id="friend-status" class="status-line" role="status"></p>
-        <section class="section" aria-labelledby="friends-title">
+        <p id="friends-loading" class="loading">Loading your friends…</p>
+        <section class="section" aria-labelledby="friends-title" data-after-load hidden>
           <div class="section-head"><h2 id="friends-title">Your friends</h2></div>
-          <div id="friends" class="people-grid"><p class="loading">Loading…</p></div>
+          <div id="friends" class="people-grid"></div>
         </section>
       </div>
-      <aside class="friends-aside">
+      <aside class="friends-aside" data-after-load hidden>
         <section aria-labelledby="incoming-title">
           <div class="section-head"><h2 id="incoming-title">Requests for you</h2></div>
-          <div id="incoming" class="request-list"><p class="loading">Loading…</p></div>
+          <div id="incoming" class="request-list"></div>
         </section>
         <section class="section" aria-labelledby="outgoing-title">
           <div class="section-head"><h2 id="outgoing-title">Waiting on them</h2></div>
-          <div id="outgoing" class="request-list"><p class="loading">Loading…</p></div>
+          <div id="outgoing" class="request-list"></div>
         </section>
       </aside>
     </div>

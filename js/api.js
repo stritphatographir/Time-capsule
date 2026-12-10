@@ -283,7 +283,7 @@ async function openCapsule(id) {
 }
 
 export {
-  apiCapsule, authConfig, createCapsule, currentUser, deleteCapsule, errorText, getCapsule, getServerCapsules,
+  API_ORIGIN, authConfig, capsuleNumber, createCapsule, currentUser, deleteCapsule, errorText, getCapsule, getServerCapsules,
   isApiCapsuleId, loginUrl, openCapsule, requestApi, requireAuth, safeNext, saveReflection, searchSongsOnServer,
   sendJson, setToken, songStoreUrl, submitCapsuleNote, token, updateCapsule, updateCurrentUser, uploadFile,
 };

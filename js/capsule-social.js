@@ -1,9 +1,6 @@
 import { currentUser, errorText, requestApi, sendJson, token, uploadFile } from "./api.js";
 import { ACCEPTED_TYPES, attachmentPicker, filePicker } from "./attachments.js";
-import { avatar, button, el, link, nameOf, profileUrl, showList, timeTag } from "./ui.js";
-
-export const REACTIONS = [["heart", "❤️", "Heart"], ["tear", "😢", "Tear"], ["laugh", "😂", "Laugh"],
-  ["wow", "😮", "Wow"], ["fire", "🔥", "Fire"]];
+import { avatar, button, confirmDialog, el, link, nameOf, profileUrl, REACTIONS, showList, timeTag } from "./ui.js";
 
 export function mediaGallery(items) {
   const section = el("section", "media-section");
@@ -36,7 +33,7 @@ export function mediaGallery(items) {
   return section;
 }
 
-export function sealedMedia(capsule, path) {
+export function sealedMedia(capsule, path, canContribute) {
   const section = el("section", "side-block");
   const count = el("p", "field-hint");
   const room = () => 10 - (capsule.mediaCount || 0);
@@ -46,7 +43,7 @@ export function sealedMedia(capsule, path) {
   };
   updateCount();
   section.append(el("h2", "", "Photos and recordings"), count);
-  if (!["owner", "contributor"].includes(capsule.myRole) || room() <= 0) return section;
+  if (!canContribute || room() <= 0) return section;
 
   // The same picker and voice recorder as the composer.
   const form = el("form", "stack attach-form");
@@ -83,59 +80,70 @@ export function sealedMedia(capsule, path) {
         capsule.mediaCount = (capsule.mediaCount || 0) + 1;
         updateCount();
       }
-      picker.clear();
-      picker.setLimit(room());
       form.hidden = room() <= 0;
       status.textContent = sealed === 1 ? "Attachment sealed inside." : `${sealed} attachments sealed inside.`;
     } catch (error) {
-      picker.files.splice(0, sealed);
       status.textContent = `${sealed ? `${sealed} sealed, the rest didn’t upload. ` : ""}${errorText(error)}`;
     } finally {
+      picker.dropFirst(sealed);
+      picker.setLimit(room());
       submit.disabled = false;
     }
   });
   return section;
 }
 
+function statusLine() {
+  const line = el("p", "status-line");
+  line.setAttribute("role", "status");
+  return line;
+}
+
 export function capsuleSocial(capsule, path) {
   const section = el("section", "social");
-  section.append(el("h2", "", "Reactions"));
+  section.append(...reactionBar(capsule, path), ...commentThread(capsule, path));
+  return section;
+}
+
+function reactionBar(capsule, path) {
   const toolbar = el("div", "reaction-row");
-  const reactionStatus = el("p", "status-line");
-  reactionStatus.setAttribute("role", "status");
-  const controls = [];
-  function drawReactions() {
-    for (const [key, glyph, label, control] of controls) {
+  const status = statusLine();
+  const chips = REACTIONS.map(([key, glyph, label]) => ({ key, glyph, label, control: button("", () => react(key), "reaction-chip") }));
+
+  function draw() {
+    for (const { key, glyph, label, control } of chips) {
       const count = capsule.reactionCounts?.[key] || 0;
       control.replaceChildren(el("span", "glyph", glyph), el("span", "", count));
-      control.setAttribute("aria-label", `${label}, ${count} reactions`);
+      control.setAttribute("aria-label", `${label}, ${count} ${count === 1 ? "reaction" : "reactions"}`);
       control.setAttribute("aria-pressed", String(capsule.myReaction === key));
     }
   }
-  for (const [key, glyph, label] of REACTIONS) {
-    const control = button("", async () => {
-      for (const entry of controls) entry[3].disabled = true;
-      reactionStatus.textContent = "";
-      try {
-        const data = capsule.myReaction === key
-          ? await requestApi(`${path}/reaction`, { method: "DELETE" })
-          : await sendJson(`${path}/reaction`, "PUT", { emoji: key });
-        Object.assign(capsule, data);
-        drawReactions();
-      } catch (error) {
-        reactionStatus.textContent = errorText(error);
-      } finally {
-        for (const entry of controls) entry[3].disabled = false;
-      }
-    }, "reaction-chip");
-    controls.push([key, glyph, label, control]);
+  async function react(key) {
+    for (const { control } of chips) control.disabled = true;
+    status.textContent = "";
+    try {
+      Object.assign(capsule, capsule.myReaction === key
+        ? await requestApi(`${path}/reaction`, { method: "DELETE" })
+        : await sendJson(`${path}/reaction`, "PUT", { emoji: key }));
+      draw();
+    } catch (error) {
+      status.textContent = errorText(error);
+    } finally {
+      for (const { control } of chips) control.disabled = false;
+    }
+  }
+
+  for (const { control } of chips) {
     const wrap = el("span", "reaction-wrap");
     wrap.append(control);
     toolbar.append(wrap);
   }
-  drawReactions();
-  const commentsTitle = el("h2", "", "Comments");
-  const comments = el("div", "comment-list");
+  draw();
+  return [el("h2", "", "Reactions"), toolbar, status];
+}
+
+function commentThread(capsule, path) {
+  const list = el("div", "comment-list");
   const form = el("form", "stack comment-form");
   const label = el("label", "", "Add a comment");
   const input = el("textarea");
@@ -144,74 +152,81 @@ export function capsuleSocial(capsule, path) {
   label.append(input);
   const submit = el("button", "button", "Post comment");
   form.append(label, submit);
-  const commentStatus = el("p", "status-line");
-  commentStatus.setAttribute("role", "status");
-  section.append(toolbar, reactionStatus, commentsTitle, comments, form, commentStatus);
-
+  const status = statusLine();
   let me;
-  let records = [];
-  function render() {
-    showList(comments, records, (comment) => {
-      const row = el("article", "comment");
-      const meta = el("p", "comment-meta");
-      meta.append(link(nameOf(comment.author), profileUrl(comment.author)), timeTag(comment.createdAt));
-      const body = el("div", "comment-body");
-      body.append(meta, el("p", "handwritten comment-text", comment.text));
-      row.append(avatar(comment.author, "sm"), body);
-      if (capsule.myRole === "owner" || me?.role === "admin" || me?.id === comment.author.id) {
-        const remove = button("Delete comment", async () => {
-          remove.disabled = true;
-          try {
-            await requestApi(`/comments/${encodeURIComponent(comment.id)}`, { method: "DELETE" });
-            records = records.filter((record) => record.id !== comment.id);
-            render();
-            commentStatus.textContent = "Comment deleted.";
-            input.focus();
-          } catch (error) {
-            commentStatus.textContent = errorText(error);
-            remove.disabled = false;
-          }
-        }, "text-button is-danger");
-        body.append(remove);
-      }
-      return row;
-    }, "No comments yet. Say something about it.");
+  let records = []; // oldest first, so a new comment lands right above the form
+
+  async function remove(comment, control) {
+    const sure = await confirmDialog({
+      title: "Delete this comment?", body: "It can’t be brought back.", confirm: "Delete comment", cancel: "Keep it", danger: true,
+    });
+    if (!sure) return;
+    control.disabled = true;
+    try {
+      await requestApi(`/comments/${encodeURIComponent(comment.id)}`, { method: "DELETE" });
+      records = records.filter((record) => record.id !== comment.id);
+      draw();
+      status.textContent = "Comment deleted.";
+      input.focus();
+    } catch (error) {
+      status.textContent = errorText(error);
+      control.disabled = false;
+    }
+  }
+
+  function row(comment) {
+    const item = el("article", "comment");
+    const meta = el("p", "comment-meta");
+    meta.append(link(nameOf(comment.author), profileUrl(comment.author)), timeTag(comment.createdAt));
+    const body = el("div", "comment-body");
+    body.append(meta, el("p", "handwritten comment-text", comment.text));
+    if (capsule.myRole === "owner" || me?.role === "admin" || me?.id === comment.author.id) {
+      const control = button("Delete comment", () => remove(comment, control), "text-button is-quiet");
+      body.append(control);
+    }
+    item.append(avatar(comment.author, "sm"), body);
+    return item;
+  }
+
+  function draw() {
+    showList(list, records, row, "No comments yet. Say something about it.");
   }
 
   async function load() {
-    commentStatus.textContent = "Loading comments…";
+    status.textContent = "Loading comments…";
     input.disabled = submit.disabled = true;
     try {
-      records = await requestApi(`${path}/comments`);
-      render();
-      commentStatus.textContent = "";
+      records = (await requestApi(`${path}/comments`)).reverse();
+      draw();
+      status.textContent = "";
     } catch (error) {
-      commentStatus.textContent = `Couldn’t load comments. ${errorText(error)}`;
+      status.textContent = `Couldn’t load comments. ${errorText(error)}`;
     }
     input.disabled = submit.disabled = false;
   }
-  currentUser().then((user) => { me = user; if (records.length) render(); }).catch(() => {});
-  load();
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const text = input.value.trim();
     if (!text) {
-      commentStatus.textContent = "Write a comment before posting.";
+      status.textContent = "Write a comment before posting.";
       return;
     }
     submit.disabled = true;
     input.readOnly = true;
     try {
       records.push(await sendJson(`${path}/comments`, "POST", { text }));
-      render();
+      draw();
       form.reset();
-      commentStatus.textContent = "Comment posted.";
+      status.textContent = "Comment posted.";
     } catch (error) {
-      commentStatus.textContent = errorText(error);
+      status.textContent = errorText(error);
     } finally {
       submit.disabled = false;
       input.readOnly = false;
     }
   });
-  return section;
+  currentUser().then((user) => { me = user; if (records.length) draw(); }).catch(() => {});
+  load();
+  return [el("h2", "", "Comments"), list, form, status];
 }

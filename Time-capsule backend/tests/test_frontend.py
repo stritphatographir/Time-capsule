@@ -10,6 +10,7 @@ def test_fastapi_serves_the_frontend_and_keeps_the_api_routes(client):
         "css/styles.css", "css/tokens.css", "css/components.css", "css/pages.css",
         "img/favicon.svg", "js/api.js", "js/nav.js", "js/ui.js",
         "js/legacy-demo.js", "js/capsule-owner.js", "js/attachments.js",
+        "js/song.js", "js/on-this-day.js", "js/dig-up.js",
     ):
         assert client.get(f"/app/{path}").status_code == 200, path
     assert "0;url=home.html" in client.get("/app/dashboard.html").text
@@ -62,6 +63,6 @@ def test_frontend_files_are_revalidated_after_each_deploy(client):
 def test_presentation_deck_is_served_without_the_notes(client):
     page = client.get("/presentation/")
     assert page.status_code == 200 and "<title>Time Capsule</title>" in page.text
-    assert client.get("/presentation/img/landing.png").status_code == 200
+    assert client.get("/presentation/img/valley-day.webp").status_code == 200
     assert client.get("/presentation/README.md").status_code == 404
     assert client.get("/presentation/DEFENSE-PREP.md").status_code == 404

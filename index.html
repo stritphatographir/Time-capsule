@@ -4,65 +4,61 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Time Capsule: write it now, open it later</title>
+  <meta name="description" content="Seal a letter, a photo or a voice memo for yourself or someone you love, and choose the day it opens.">
+  <meta property="og:title" content="Time Capsule">
+  <meta property="og:description" content="Seal a letter, a photo or a voice memo for yourself or someone you love, and choose the day it opens.">
   <script src="js/theme.js"></script>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Literata:ital,opsz,wght@0,7..72,400;1,7..72,400&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Golos+Text:wght@400..900&family=Literata:opsz,wght@7..72,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
 </head>
-<body class="landing">
+<body class="landing no-strip">
   <header id="site-header" class="site-header"></header>
   <main id="main">
-    <section class="hero page">
-      <div class="hero-copy">
-        <h1>Write it now. Open it later.</h1>
-        <p class="lede">Seal a letter, a photo or a voice memo for yourself or someone you love, and choose the day it opens. Until then nobody can read it, not even you.</p>
+    <section class="valley">
+      <div class="inner">
+        <h1><span>Write it now.</span> <span>Open it later.</span></h1>
+        <p class="lede">Put a letter, a photo or a voice memo in a capsule and pick the day it opens. Until then nobody can read it, not even you.</p>
         <div class="action-row">
-          <a class="button button-primary" href="signup.html?next=%2Fapp%2Fcreate.html" data-start>Start a capsule</a>
-          <a class="button button-secondary" href="capsule.html?id=demo">See an example</a>
+          <a class="button button-primary" href="signup.html?next=%2Fapp%2Fcreate.html">Start a capsule</a>
+          <a class="button button-secondary" href="capsule.html?id=demo">Watch one open</a>
         </div>
-        <p class="field-hint">The example opens ten seconds after you arrive.</p>
       </div>
-      <div class="hero-art" id="hero-envelope"></div>
     </section>
 
-    <section class="page section" aria-labelledby="route-title">
-      <div class="section-head"><h2 id="route-title">How it travels</h2></div>
-      <ol class="route">
-        <li><span class="route-step">1</span><h3>Write</h3><p>A letter to future you, a prediction, a song that sounds like right now.</p></li>
-        <li><span class="route-step">2</span><h3>Seal and address</h3><p>Pick the day it opens. Send it to yourself, to friends, or ask them to add a note.</p></li>
-        <li><span class="route-step">3</span><h3>In transit</h3><p>The stamp counts down. Nobody can read it, not you and not the people it’s for.</p></li>
-        <li><span class="route-step">4</span><h3>Break the seal</h3><p>On the day, open it, read it, and write down what really happened.</p></li>
+    <section class="underground" aria-labelledby="how-title">
+      <h2 id="how-title" class="visually-hidden">How it works</h2>
+      <ol class="three-steps inner">
+        <li>
+          <div class="step-art step-write"></div>
+          <h3>Write it</h3>
+          <p>To yourself or to friends. Add a song, photos, a prediction.</p>
+        </li>
+        <li>
+          <div class="step-art step-wait"></div>
+          <h3>Let it wait</h3>
+          <p>It stays sealed until the day you picked. No peeking.</p>
+        </li>
+        <li>
+          <div class="step-art step-dig"></div>
+          <h3>Dig it up</h3>
+          <p>Open it on the day, and write down what really happened.</p>
+        </li>
       </ol>
     </section>
 
-    <section class="page section" aria-labelledby="people-title">
-      <div class="section-head"><h2 id="people-title">Made for people</h2></div>
-      <div class="postcard-row">
-        <article class="postcard mini">
-          <div class="pc-picture"><h3>To yourself</h3><p class="pc-when">Opens in a year</p></div>
-          <div class="pc-message"><p class="pc-excerpt">Dear me, you just moved cities. I hope the plants survived and you finally found a good bakery.</p></div>
-        </article>
-        <article class="postcard mini">
-          <div class="pc-picture"><h3>To a friend</h3><p class="pc-when">Opens on her 30th birthday</p></div>
-          <div class="pc-message"><p class="pc-excerpt">Aru, open this on your birthday. Inside is the voice memo from the night we got lost in Almaty.</p></div>
-        </article>
-        <article class="postcard mini">
-          <div class="pc-picture"><h3>With a group</h3><p class="pc-when">Opens at graduation</p></div>
-          <div class="pc-message"><p class="pc-excerpt">Everyone adds a note before June. Nobody reads them until the diplomas are in our hands.</p></div>
-        </article>
+    <section class="inner landing-section" aria-labelledby="examples-title">
+      <h2 id="examples-title">Letters whose day has come</h2>
+      <div id="examples" class="capsule-grid examples"><p class="loading">Loading example letters…</p></div>
+    </section>
+
+    <section class="closing">
+      <div class="inner">
+        <h2>What should the next you know?</h2>
+        <a class="button button-primary" href="signup.html?next=%2Fapp%2Fcreate.html">Start a capsule</a>
       </div>
-    </section>
-
-    <section class="page section" aria-labelledby="feed-title">
-      <div class="section-head"><h2 id="feed-title">When the day comes</h2><p>Opened capsules can show up in your friends’ feed, if you let them.</p></div>
-      <div id="examples" class="feed-list"><p class="loading">Loading example letters…</p></div>
-    </section>
-
-    <section class="page section closing">
-      <h2>Your first capsule takes about five minutes.</h2>
-      <a class="button button-primary" href="signup.html?next=%2Fapp%2Fcreate.html" data-start>Start a capsule</a>
     </section>
   </main>
   <script type="module" src="js/landing.js"></script>

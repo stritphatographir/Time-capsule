@@ -1,6 +1,7 @@
-import { authConfig, createCapsule, errorText, requestApi, requireAuth, searchSongsOnServer, uploadFile } from "./api.js";
-import { avatar, button, capsuleUrl, el, envelope, nameOf, reducedMotion, startTicker } from "./ui.js";
-import { waxSeal } from "./seal-break.js";
+import { authConfig, capsuleNumber, createCapsule, errorText, requestApi, requireAuth, searchSongsOnServer, uploadFile } from "./api.js";
+import {
+  avatar, button, capsuleSprite, capsuleUrl, el, hollowImage, icon, LOCALE, nameOf, reducedMotion, toLocalInputValue,
+} from "./ui.js";
 import { attachmentPicker } from "./attachments.js";
 import "./nav.js";
 const form = document.getElementById("capsule-form");
@@ -22,12 +23,6 @@ const MAX_MESSAGE = 5000;
 
 let selectedSong = null;
 let searchCounter = 0;
-
-// datetime-local хочет формат "2026-10-30T15:42" в местном времени
-function toLocalInputValue(date) {
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
 
 openAtInput.min = toLocalInputValue(new Date());
 
@@ -89,35 +84,31 @@ function showErrors(errors) {
   return Boolean(firstInvalid);
 }
 
-function setSongStatus(text) {
-  songStatus.textContent = text;
-}
-
 async function searchSongs() {
   const term = songQuery.value.trim();
   const myId = ++searchCounter;
   songResults.replaceChildren();
   if (!term) {
-    setSongStatus("Type a song or an artist first.");
+    songStatus.textContent = "Type a song or an artist first.";
     return;
   }
 
-  setSongStatus("Searching…");
+  songStatus.textContent = "Searching…";
 
   try {
     const songs = await searchSongsOnServer(term);
     if (myId !== searchCounter) return; // Пока шёл запрос, пользователь запустил другой поиск.
 
     if (songs.length === 0) {
-      setSongStatus(`No songs found for “${term}”. Try another spelling.`);
+      songStatus.textContent = `No songs found for “${term}”. Try another spelling.`;
       return;
     }
 
-    setSongStatus("");
+    songStatus.textContent = "";
     songs.forEach((song) => songResults.append(buildResult(song)));
   } catch (error) {
     if (myId !== searchCounter) return;
-    setSongStatus(`Couldn’t search for songs. ${error.message}`);
+    songStatus.textContent = `Couldn’t search for songs. ${error.message}`;
   }
 }
 
@@ -148,7 +139,7 @@ function chooseSong(song) {
   selectedSong = song;
 
   songResults.replaceChildren();
-  setSongStatus("");
+  songStatus.textContent = "";
   renderSelectedSong();
   selectedBox.querySelector("button").focus();
 }
@@ -165,7 +156,11 @@ function renderSelectedSong() {
     art.width = 72;
     art.height = 72;
     selectedBox.append(art);
-  } else selectedBox.append(el("span", "song-art-fallback", "♪"));
+  } else {
+    const art = el("span", "song-art-fallback");
+    art.append(icon("song"));
+    selectedBox.append(art);
+  }
 
   const info = el("div", "selected-info");
   info.append(el("p", "song-name", selectedSong.title), el("p", "song-artist", selectedSong.artist));
@@ -233,7 +228,7 @@ function setStep(index) {
   });
   back.hidden = step === 0;
   next.hidden = step === panels.length - 1;
-  next.textContent = ["Add attachments", "Address it", "Review and seal"][step] || "Continue";
+  next.textContent = ["Add attachments", "Choose the day", "Review and seal"][step] || "Continue";
   submitButton.hidden = step !== panels.length - 1;
 }
 
@@ -260,8 +255,6 @@ for (const [title, prompt, years] of templates) {
     }
     for (const other of $("templates").children) other.setAttribute("aria-pressed", String(other === control));
   }, "template-card");
-  control.textContent = "";
-  control.append(el("span", "template-title", title), el("span", "template-prompt", prompt));
   control.setAttribute("aria-pressed", "false");
   $("templates").append(control);
 }
@@ -373,22 +366,33 @@ function payload() {
   };
 }
 
+function previewHollow(capsule) {
+  const hollow = el("div", "hollow");
+  hollow.style.backgroundImage = hollowImage(capsule);
+  hollow.append(capsuleSprite(capsule));
+  return hollow;
+}
+
+/* A capsule's colour comes from its id, so the preview only learns it once the capsule is saved. */
+async function recolorPreview(capsule) {
+  const hollow = previewHollow(capsule);
+  const ready = [...hollow.querySelectorAll("img")].map((img) => img.decode().catch(() => {}));
+  await Promise.race([Promise.all(ready), new Promise((resolve) => setTimeout(resolve, 800))]);
+  $("seal-preview").replaceChildren(hollow);
+  await hollow.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 250, easing: "ease-out" }).finished;
+}
+
 function showReview() {
   const data = payload();
   const names = data.recipientUsernames.map((username) => friendNames.get(username) || `@${username}`);
-  const preview = envelope({ title: data.title, status: "sealed", openAt: data.openAt }, {
-    to: names.length ? new Intl.ListFormat("en", { type: "conjunction" }).format(names) : "Future you",
-    from: `Sealing ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`,
-  });
-  $("seal-preview").replaceChildren(preview);
-  startTicker();
+  $("seal-preview").replaceChildren(previewHollow({}));
   const excerpt = el("p", "review-letter handwritten", data.message);
   review.replaceChildren(el("h3", "", data.title), excerpt);
   const lines = [
     ["Opens", (quickLead?.kind === "demo" && openAtInput.value === quickLead.value
       ? `${QUICK[0][1]().replace(" (demo)", "")} after you seal it`
-      : new Date(data.openAt).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" })) + (data.hideOpenDate ? " (a secret to everyone else)" : "")],
-    ["Recipients", data.recipientUsernames.join(", ") || "None"],
+      : new Date(data.openAt).toLocaleString(LOCALE, { dateStyle: "long", timeStyle: "short" })) + (data.hideOpenDate ? " (a secret to everyone else)" : "")],
+    ["For", names.length ? new Intl.ListFormat("en", { type: "conjunction" }).format(names) : "Future you"],
     ["Contributors", data.contributorUsernames.join(", ") || "None"],
     ["Visibility", $("visibility").selectedOptions[0].textContent],
     ["Attachments", attachments.files.length],
@@ -446,18 +450,17 @@ form.addEventListener("submit", async (event) => {
       finish.href = capsuleUrl(saved.id);
     }
     while (remaining.length) {
-      await uploadFile(`/capsules/${saved.id.slice(4)}/media`, remaining[0]);
+      await uploadFile(`/capsules/${capsuleNumber(saved.id)}/media`, remaining[0]);
       remaining.shift();
     }
-    const sealed = $("seal-preview").querySelector(".envelope");
-    sealed?.querySelector(".env-flap").append(waxSeal());
-    sealed?.classList.add("is-sealing");
+    await recolorPreview(saved);
+    $("seal-preview").classList.add("is-sealing");
     submitButton.textContent = "Sealed";
     report("");
     $("seal-preview").setAttribute("aria-hidden", "false");
     $("seal-preview").setAttribute("role", "status");
     $("seal-preview").setAttribute("aria-label", "Capsule sealed");
-    setTimeout(() => location.assign(finish.href), reducedMotion() ? 0 : 1700);
+    setTimeout(() => location.assign(finish.href), reducedMotion() ? 0 : 1000);
   } catch (error) {
     if (saved) {
       report(`Your capsule is sealed. ${remaining.length} attachment(s) still need uploading. ${errorText(error)}`);
@@ -483,6 +486,7 @@ form.addEventListener("submit", async (event) => {
 
 if (requireAuth()) {
   setStep(0);
+  form.hidden = false;
   requestApi("/friends").then(showDelivery).catch((error) => {
     $("delivery").textContent = `Couldn’t load friends. You can still seal a capsule for yourself. ${error.message}`;
   });

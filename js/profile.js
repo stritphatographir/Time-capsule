@@ -1,6 +1,6 @@
 import { currentUser, errorText, loginUrl, requestApi, requireAuth, sendJson, uploadFile } from "./api.js";
 import { filePicker } from "./attachments.js";
-import { avatar, button, el, emptyState, link, nameOf, showList, stamp } from "./ui.js";
+import { avatar, button, capsuleCard, el, emptyState, link, nameOf, showList } from "./ui.js";
 import "./nav.js";
 
 const target = document.querySelector("#profile");
@@ -19,6 +19,7 @@ function editForm(user, render) {
   const displayName = el("input");
   displayName.value = user.displayName || "";
   displayName.autocomplete = "nickname";
+  displayName.maxLength = 100;
   const bio = el("textarea");
   bio.maxLength = 280;
   bio.value = user.bio || "";
@@ -49,7 +50,7 @@ function editForm(user, render) {
     try {
       if (displayName.value.trim() !== (user.displayName || "") || bio.value.trim() !== (user.bio || "")) {
         Object.assign(user, await sendJson("/auth/me", "PATCH", {
-          displayName: displayName.value.trim(), bio: bio.value.trim(),
+          displayName: displayName.value.trim() || null, bio: bio.value.trim(),
         }));
       }
       if (image) Object.assign(user, await uploadFile("/auth/me/avatar", image));
@@ -110,16 +111,15 @@ function profileView(profile) {
 
     const album = el("section", "section");
     const head = el("div", "section-head");
-    head.append(el("h2", "", "Stamp album"), el("p", "", profile.friendship === "self"
-      ? "Your opened capsules. The private ones show only to you." : "Opened capsules you can read."));
-    const grid = el("div", "stamp-grid album");
+    head.append(el("h2", "", "Opened capsules"), el("p", "", profile.friendship === "self"
+      ? "The private ones show only to you." : "The ones you can read."));
+    const grid = el("div", "capsule-grid");
     const empty = profile.friendship === "self"
       ? emptyState("Opened capsules shared with friends or everyone collect here.", link("Start a capsule", "create.html"))
       : "No opened capsules to show yet.";
     showList(grid, capsules, (capsule) => {
-      const slot = stamp(capsule, { from: null });
-      if (profile.friendship === "self" && capsule.visibility === "private") slot.append(el("span", "only-you", "Only you"));
-      return slot;
+      const onlyYou = profile.friendship === "self" && capsule.visibility === "private";
+      return capsuleCard(capsule, { from: null, extra: onlyYou ? el("p", "capsule-card-when", "Only you") : undefined });
     }, empty);
     album.append(head, grid);
     target.append(album);

@@ -1,21 +1,16 @@
 // The owner's toolbar on a capsule page: edit while sealed, choose who can read it,
 // copy the public link, and delete.
 import { authConfig, deleteCapsule, errorText, updateCapsule } from "./api.js";
-import { button, capsuleUrl, confirmDialog, el, toast } from "./ui.js";
+import { button, capsuleUrl, confirmDialog, el, toast, toLocalInputValue } from "./ui.js";
 
-export const VISIBILITY = [
+const VISIBILITY = [
   ["private", "Only you and the people it’s addressed to"],
   ["friends", "Your friends too"],
   ["public", "Anyone with the link"],
 ];
 const SHORT_VISIBILITY = { private: "Private", friends: "Friends", public: "Public" };
 
-const pad = (n) => String(n).padStart(2, "0");
-export function toLocalInputValue(date) {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-export const shareUrl = (capsule) => new URL(capsuleUrl(capsule.id), location.href).href;
+const shareUrl = (capsule) => new URL(capsuleUrl(capsule.id), location.href).href;
 
 async function copyText(text) {
   try {
@@ -135,7 +130,7 @@ function editSheet(capsule, { onSaved, onClose }) {
   return { form, focus: () => title.focus() };
 }
 
-export function ownerBar(capsule, { state, onSaved, onVisibility }) {
+export function ownerBar(capsule, { state, onSaved }) {
   const bar = el("div", `owner-bar is-${state}`);
   bar.setAttribute("role", "group");
   bar.setAttribute("aria-label", "Your capsule");
@@ -168,7 +163,6 @@ export function ownerBar(capsule, { state, onSaved, onVisibility }) {
       await updateCapsule(capsule.id, { visibility: select.value });
       previous = select.value;
       capsule.visibility = select.value;
-      onVisibility?.(select.value);
       copy.hidden = select.value !== "public";
       toast(`Visibility set to ${SHORT_VISIBILITY[select.value].toLowerCase()}.`);
     } catch (failure) {

@@ -1,8 +1,7 @@
 import { requestApi, requireAuth } from "./api.js";
 import {
-  avatar, capsulePostmark, capsuleUrl, el, emptyState, link, nameOf, profileUrl, stamp, startTicker, timeTag,
+  avatar, avatarStack, capsulePicture, capsuleUrl, dateLabel, el, emptyState, link, nameOf, profileUrl, REACTIONS, startTicker, timeTag,
 } from "./ui.js";
-import { REACTIONS } from "./capsule-social.js";
 import "./nav.js";
 
 const feed = document.querySelector("#feed");
@@ -12,10 +11,11 @@ let before = null;
 let observer;
 
 function who(activity, verb) {
-  const line = el("p", "pc-who");
-  line.append(avatar(activity.actor, "sm"), link(nameOf(activity.actor), profileUrl(activity.actor), "pc-name"), ` ${verb}`);
-  line.append(timeTag(activity.createdAt));
-  return line;
+  const line = el("span", "pc-line");
+  line.append(link(nameOf(activity.actor), profileUrl(activity.actor), "pc-name"), ` ${verb}`);
+  const row = el("p", "pc-who");
+  row.append(avatar(activity.actor, "sm"), line, timeTag(activity.createdAt));
+  return row;
 }
 
 // "Only you" marks private capsules: they show in your own feed but nobody else's.
@@ -41,50 +41,48 @@ function reactionSummary(capsule) {
 
 function openedCard(activity) {
   const { capsule } = activity;
-  const card = el("article", "postcard");
-  const picture = el("div", "pc-picture");
-  const title = el("h3");
+  const card = el("article", "feed-item");
+  const body = el("div");
+  const title = el("h2");
   title.append(link(capsule.title, capsuleUrl(capsule.id)));
-  picture.append(title, capsulePostmark({ ...capsule, status: "opened" }));
-  const badge = privacyBadge(capsule);
-  if (badge) picture.append(badge);
-  const message = el("div", "pc-message");
-  message.append(who(activity, "opened a capsule"));
-  if (capsule.message) message.append(el("p", "pc-excerpt", capsule.message));
+  body.append(who(activity, "opened a capsule"), title);
+  if (capsule.message) body.append(el("p", "pc-excerpt", capsule.message));
   const foot = el("div", "pc-foot");
   const reactions = reactionSummary(capsule);
   if (reactions) foot.append(reactions);
   if (capsule.commentCount) foot.append(el("span", "", capsule.commentCount === 1 ? "1 comment" : `${capsule.commentCount} comments`));
   foot.append(link("Read it", capsuleUrl(capsule.id), "pc-link"));
-  message.append(foot);
-  card.append(picture, message);
+  const badge = privacyBadge(capsule);
+  if (badge) foot.append(badge);
+  body.append(foot);
+  card.append(capsulePicture({ ...capsule, status: "opened" }, "thumb"), body);
   return card;
 }
 
 function sealedCard(activity) {
-  const card = el("article", "feed-sealed");
-  const text = el("div", "feed-sealed-text");
-  text.append(who(activity, "sealed a capsule"));
   const { capsule } = activity;
+  const card = el("article", "feed-item");
+  const body = el("div");
+  const title = el("h2");
+  // A friend's sealed capsule is only a title to look at: its page stays closed to everyone it isn't addressed to.
+  title.append(capsule.myRole === "viewer" ? capsule.title : link(capsule.title, capsuleUrl(capsule.id)));
   const note = capsule.status === "opened" ? "It has since been opened."
-    : capsule.status === "ready" ? "Its day has come. It’s waiting for someone to break the seal."
-      : capsule.openAt ? "Nobody can read it until the date on the postmark." : "The opening date is a secret.";
-  text.append(el("p", "feed-sealed-note", note));
+    : capsule.status === "ready" ? "Its day has come. It’s waiting to be opened."
+      : capsule.openAt ? `Nobody can read it until ${dateLabel(capsule.openAt)}.` : "The opening date is a secret.";
+  body.append(who(activity, "sealed a capsule"), title, el("p", "feed-note", note));
   const badge = privacyBadge(capsule);
-  if (badge) text.append(badge);
-  card.append(text, stamp(capsule, { size: "sm", from: null }));
+  if (badge) body.append(badge);
+  card.append(capsulePicture(capsule, "thumb"), body);
   return card;
 }
 
 function activityRow(activity) {
   if (activity.type === "friends" && activity.friend) {
     const row = el("article", "feed-friends");
-    const faces = el("span", "avatar-stack");
-    faces.append(avatar(activity.actor, "sm"), avatar(activity.friend, "sm"));
-    const text = el("p");
+    const text = el("p", "pc-line");
     text.append(link(nameOf(activity.actor), profileUrl(activity.actor)), " and ",
       link(nameOf(activity.friend), profileUrl(activity.friend)), " are now friends.");
-    row.append(faces, text, timeTag(activity.createdAt));
+    row.append(avatarStack([activity.actor, activity.friend]), text, timeTag(activity.createdAt));
     return row;
   }
   if (activity.type === "opened" && activity.capsule) return openedCard(activity);

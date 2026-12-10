@@ -1,5 +1,5 @@
 import { currentUser, loginUrl, requestApi, setToken, token, updateCurrentUser } from "./api.js";
-import { avatar, button, capsuleUrl, el, icon, link, nameOf, profileUrl, timeTag } from "./ui.js";
+import { avatar, button, capsuleUrl, el, icon, link, nameOf, profileUrl, REACTIONS, timeTag } from "./ui.js";
 
 const header = document.querySelector("#site-header");
 let signedIn = Boolean(token());
@@ -9,11 +9,10 @@ const here = (href) => location.pathname.endsWith("/" + href);
 
 function brand() {
   const anchor = link("", signedIn ? "home.html" : "index.html", "brand");
-  const wrap = el("span", "brand-wrap");
-  const mark = el("span", "brand-mark");
-  mark.append(el("span", "", "TC"));
-  wrap.append(mark);
-  anchor.append(wrap, "Time Capsule");
+  const mark = el("img", "brand-mark");
+  mark.alt = "";
+  mark.src = "img/scene/mark.webp";
+  anchor.append(mark, el("span", "brand-name", "Time Capsule"));
   anchor.setAttribute("aria-label", "Time Capsule home");
   return anchor;
 }
@@ -50,7 +49,7 @@ function dropdown(label) {
   return { details, summary, panel };
 }
 
-const GLYPHS = { heart: "❤️", tear: "😢", laugh: "😂", wow: "😮", fire: "🔥" };
+const GLYPHS = Object.fromEntries(REACTIONS);
 
 /* One notification as a sentence: who did what to which capsule. Fields may be missing on
    older records, so every part has a plain fallback. */
@@ -96,7 +95,7 @@ function sentence(record) {
     case "capsule_member":
       add(who, "who");
       add(data.role === "contributor" ? " added you as a contributor to " : " sent you ");
-      if (title) add(title, "title"); else add(data.role === "contributor" ? "a capsule" : "a capsule");
+      if (title) add(title, "title"); else add("a capsule");
       break;
     default:
       add(record.type.replaceAll("_", " "));
@@ -221,7 +220,7 @@ function renderHeader() {
       location.replace("index.html");
     }, ""));
     account.summary.append(avatar({ username: "?" }, "sm"));
-    const create = link("New capsule", "create.html", "button button-small nav-new");
+    const create = link("New capsule", "create.html", "button button-small button-secondary nav-new");
     if (here("create.html")) create.setAttribute("aria-current", "page");
     actions.append(create, notificationMenu(), account.details);
     showUser = (user) => {

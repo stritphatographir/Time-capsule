@@ -1,7 +1,7 @@
 import { button, el, icon } from "./ui.js";
 
-export const MAX_MEDIA_BYTES = 10 * 1024 ** 2;
-export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const MAX_MEDIA_BYTES = 10 * 1024 ** 2;
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const formats = [["audio/webm", "webm"], ["audio/ogg", "ogg"], ["audio/mp4", "m4a"]];
 
 export const ACCEPTED_TYPES = [...PHOTO_TYPES, ...formats.map(([type]) => type), "audio/mpeg"];
@@ -129,10 +129,10 @@ export function attachmentPicker({
   }
 
   window.addEventListener("pagehide", () => stopStream?.());
-  function clear() {
-    for (const entry of files) URL.revokeObjectURL(entry.url);
-    files.length = 0;
+  /** Drop the first `count` files: the ones that are uploaded. */
+  function dropFirst(count) {
+    for (const entry of files.splice(0, count)) URL.revokeObjectURL(entry.url);
     draw();
   }
-  return { files, busy: () => pending || recorder?.state === "recording", clear, setLimit(value) { limit = value; } };
+  return { files, busy: () => pending || recorder?.state === "recording", dropFirst, setLimit(value) { limit = value; } };
 }

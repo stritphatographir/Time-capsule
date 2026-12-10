@@ -1,5 +1,5 @@
 import { authConfig, errorText, safeNext, sendJson, setToken, token } from "./api.js";
-import { el, stamp } from "./ui.js";
+import { el } from "./ui.js";
 import "./nav.js";
 
 const form = document.querySelector("#auth-form");
@@ -43,36 +43,21 @@ async function googleSignIn() {
         }
       },
     });
+    slot.hidden = false; // before measuring: a hidden slot has no width
     google.renderButton(target, {
       type: "standard",
       theme: document.documentElement.dataset.theme === "dark" ? "filled_black" : "outline",
       size: "large",
-      shape: "pill",
+      shape: "rectangular",
       text: registering ? "signup_with" : "signin_with",
       locale: document.documentElement.lang || "en",
       width: Math.min(target.clientWidth || 360, 400),
     });
-    slot.hidden = false;
   }, { once: true });
   document.head.append(script);
 }
 
-/* Decorative stamps beside the form: the three states of a capsule. */
-function stampArt() {
-  const art = document.querySelector("#auth-art");
-  if (!art) return;
-  const year = new Date().getFullYear();
-  const samples = [
-    { title: "Me at 30", status: "sealed", openAt: new Date(year + 5, 5, 14).toISOString() },
-    { title: "New Year letter", status: "ready", openAt: new Date(year, 0, 1).toISOString() },
-    { title: "First week of uni", status: "opened", openAt: new Date(year - 1, 8, 30).toISOString(), openedAt: new Date(year - 1, 8, 30).toISOString() },
-  ];
-  art.append(...samples.map((sample) => stamp(sample, { href: null, from: null })));
-  art.append(el("p", "auth-art-caption", "Sealed, ready, opened."));
-}
-
 document.querySelector("[data-auth-link]").search = next ? new URLSearchParams({ next }) : "";
-stampArt();
 googleSignIn();
 
 /* Server-side field errors sit under their own field and are announced. */
