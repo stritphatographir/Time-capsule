@@ -16,6 +16,3 @@ venv
 .env.*
 !.env.example
 **/node_modules
-docs
-.local-notes
-.verification

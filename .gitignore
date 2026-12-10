@@ -1,19 +1,14 @@
+# Python
+.venv/
 venv/
 __pycache__/
 .pytest_cache/
-.DS_Store
-.venv/
-# Здесь лежат локальные проверки, в том числе файлы с паролем тестовой базы.
-.verification/
+
+# Secrets
 .env
-
-# Local dev artifacts
-.venv/
-.media-dev/
-.uvicorn-dev.log
-shots/
-
-# Presentation renders (regenerate with Playwright)
-presentation/shots/
-.frontend-slides/
 .demo-credentials
+
+# Local uploads
+media/
+
+.DS_Store

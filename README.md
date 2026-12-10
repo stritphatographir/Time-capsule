@@ -1,6 +1,6 @@
 # Time Capsule
 
-Send a letter, a song, and a prediction to your future self. FastAPI holds the contents back until the opening date arrives and someone breaks the seal. After opening, you can write a reflection and revisit the letter on its anniversary.
+Send a letter, a song, and a prediction to your future self. FastAPI holds the contents back until the opening date arrives and someone digs the capsule up. After opening, you can write a reflection and revisit the letter on its anniversary.
 
 ## Live application
 
@@ -29,7 +29,7 @@ py -3.13 -m venv .venv
 
 For later runs, reuse the same password and URL. With an existing PostgreSQL server, set `DATABASE_URL` to a database your role owns and skip the Docker commands. URL-encode special characters in credentials. Apply Alembic migrations before starting the API. Tables and data survive process restarts and `docker compose down`.
 
-Open [the website](http://127.0.0.1:8000/app/) to create letters, attach songs, and break seals. Use [Swagger UI](http://127.0.0.1:8000/docs) for the full API, including predictions, reflections, anniversaries, and recipients. Original browser saves and bundled examples are separate from database records. Capsule endpoints require a JWT (see Authentication below).
+Open [the website](http://127.0.0.1:8000/app/) to write letters, attach songs, and dig capsules up. Use [Swagger UI](http://127.0.0.1:8000/docs) for the full API, including predictions, reflections, anniversaries, and recipients. Original browser saves and bundled examples are separate from database records. Capsule endpoints require a JWT (see Authentication below).
 
 ## Authentication and authorization
 
@@ -54,11 +54,11 @@ Using someone else's capsule returns 403, a missing one 404. Nobody can become a
 
 ## Try a group capsule
 
-On the website, **New capsule** lets you seal an optional prediction with your letter. After you break the seal, **Looking back** shows your prediction and lets you write or edit what actually happened. Your saved reflection is included in the keepsake download. In **Your capsules**, search by title or choose **Ready** to find a letter you can open. A filtered archive can be bookmarked.
+On the website, **New capsule** lets you seal an optional prediction with your letter. After you dig the capsule up, **Then and now** shows your prediction and lets you write or edit what actually happened. Your saved reflection is included in the keepsake download. In **All your capsules**, search by title or choose **Ready** to find a letter you can open. A filtered archive can be bookmarked.
 
-Create a capsule on the website and share its detail-page link with someone who can reach the same server. While the countdown runs, choose **Tuck in a note**, sign it and submit. Each capsule holds up to 20 notes. A signature is a display name. The count is visible while the capsule is sealed. Breaking the seal reveals every note in the order it was added.
+Create a capsule on the website and share its detail-page link with someone who can reach the same server. While the countdown runs, choose **Tuck in a note**, sign it and submit. Each capsule holds up to 20 notes. A signature is a display name. The count is visible while the capsule is sealed. Opening the capsule reveals every note in the order it was added.
 
-On an opened capsule, **Download keepsake (.txt)** saves the original letter, dates, signed notes and any attached song title, prediction or reflection. The file can be read offline.
+On an opened capsule, **Download keepsake** saves the original letter, dates, signed notes and any attached song title, prediction or reflection. The file can be read offline.
 
 In Swagger, use **POST /capsules/{capsule_id}/notes** with `{"signature":"Ana","text":"Remember the lake?"}`. Retrieve the capsule before and after opening to see the response change. Adding a note after the deadline or to a full capsule returns 409. Deleting a capsule also deletes its notes.
 
@@ -85,7 +85,7 @@ cd 'Time-capsule backend'
 
 ## Debugging and AI-assisted development
 
-We tested the integrated app with pytest (140 tests, each in its own migrated PostgreSQL schema), browser DevTools, and Playwright scripts that drive the live site (`tools/dev/`). Problems we found and fixed:
+We tested the integrated app with pytest (155 tests, each in its own migrated PostgreSQL schema), browser DevTools, and Playwright scripts. Problems we found and fixed:
 
 | Symptom | Cause | Fix |
 |---|---|---|
