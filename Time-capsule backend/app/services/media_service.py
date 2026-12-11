@@ -26,7 +26,7 @@ def get_avatar(db, filename):
 
 
 def add_media(db, capsule_id, user, file):
-    row = capsule_service.get_record(db, capsule_id, lock=True)
+    row = capsule_service.get_visible(db, capsule_id, user, lock=True)
     if user.role != "admin" and row.owner_id != user.id and "contributor" not in capsule_service.member_roles(row, user):
         raise PermissionDeniedError("Only the owner, a contributor or an admin can upload media.")
     capsule_service.require_sealed(row)

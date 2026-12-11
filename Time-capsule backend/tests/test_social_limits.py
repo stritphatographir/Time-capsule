@@ -138,7 +138,7 @@ def test_media_limits_and_access(client, make_client, anon, tmp_path, monkeypatc
     route = f"/capsules/{cid}/media"
     gif = b"GIF89a" + bytes(20)
     valid = {"file": ("any-name.gif", gif, "image/gif")}
-    assert bob.post(route, files=valid).status_code == 403
+    assert bob.post(route, files=valid).status_code == 404
     assert client.post("/capsules/999/media", files=valid).status_code == 404
     assert client.post(route, files={"file": ("a.png", gif, "image/png")}).status_code == 415
     for path, limit in ((route, 10), ("/auth/me/avatar", 5)):

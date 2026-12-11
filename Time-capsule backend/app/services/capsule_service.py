@@ -49,15 +49,6 @@ def _check_open_at(open_at: datetime) -> None:
         raise InvalidOpenDateError("Choose a date within the next 50 years.")
 
 
-def get_record(db: Session, capsule_id: int, *, lock=False) -> Capsule:
-    query = select(Capsule).where(Capsule.id == capsule_id)
-    # Перед записью берём блокировку на капсулу: иначе два запроса могут занять последнее место.
-    row = db.scalar(query.with_for_update() if lock else query)
-    if row is None:
-        raise CapsuleNotFoundError(f"Capsule {capsule_id} was not found.")
-    return row
-
-
 def check_access(row: Capsule, user: User) -> None:
     """Капсулу может менять и читать её владелец или администратор."""
     if user.role != "admin" and row.owner_id != user.id:
@@ -65,7 +56,8 @@ def check_access(row: Capsule, user: User) -> None:
 
 
 def get_authorized(db: Session, capsule_id: int, user: User, *, lock=False) -> Capsule:
-    row = get_record(db, capsule_id, lock=lock)
+    # Кто не видит капсулу, получает 404 и не узнаёт, что она есть. Кто видит, но не владеет, получает 403.
+    row = get_visible(db, capsule_id, user, lock=lock)
     check_access(row, user)
     return row
 
@@ -95,6 +87,7 @@ def visible_capsules(user):
 
 def get_visible(db, capsule_id, user, *, lock=False):
     query = select(Capsule).where(Capsule.id == capsule_id, visible_capsules(user))
+    # Перед записью берём блокировку на капсулу: иначе два запроса могут занять последнее место.
     row = db.scalar(query.with_for_update() if lock else query)
     if row is None:
         raise CapsuleNotFoundError(f"Capsule {capsule_id} was not found.")
@@ -310,7 +303,7 @@ def delete_capsule(db, capsule_id, user):
 
 
 def open_capsule(db, capsule_id, user):
-    row = get_record(db, capsule_id, lock=True)
+    row = get_visible(db, capsule_id, user, lock=True)
     roles = member_roles(row, user)
     if "recipient" not in roles:
         check_access(row, user)

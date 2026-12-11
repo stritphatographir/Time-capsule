@@ -1,4 +1,4 @@
-import { authConfig, capsuleNumber, createCapsule, errorText, requestApi, requireAuth, searchSongsOnServer, uploadFile } from "./api.js";
+import { authConfig, capsuleNumber, createCapsule, currentUser, errorText, requestApi, requireAuth, searchSongsOnServer, uploadFile } from "./api.js";
 import {
   avatar, button, capsuleSprite, capsuleUrl, el, hollowImage, icon, LOCALE, nameOf, reducedMotion, toLocalInputValue,
 } from "./ui.js";
@@ -445,6 +445,7 @@ form.addEventListener("submit", async (event) => {
   try {
     if (!saved) {
       saved = await createCapsule(payload());
+      dropDraft();
       remaining = attachments.files.map(({ file }) => file);
       back.hidden = true;
       finish.href = capsuleUrl(saved.id);
@@ -484,7 +485,37 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
+/* A session can end while a letter is half written. The text waits in this tab, under the
+   writer's own id, until they are back from the login page. */
+const draftFields = [titleInput, messageInput, $("prediction"), openAtInput];
+let draftKey = null;
+function saveDraft() {
+  if (!draftKey || saved) return;
+  try {
+    sessionStorage.setItem(draftKey, JSON.stringify(draftFields.map((input) => input.value)));
+  } catch {
+    // Without storage the draft lives on this page only.
+  }
+}
+function dropDraft() {
+  try {
+    if (draftKey) sessionStorage.removeItem(draftKey);
+  } catch {
+    // Nothing was stored.
+  }
+}
+async function restoreDraft() {
+  draftKey = `capsule-draft:${(await currentUser()).id}`;
+  const values = JSON.parse(sessionStorage.getItem(draftKey) || "[]");
+  if (draftFields.some((input) => input.value)) return saveDraft();
+  draftFields.forEach((input, index) => { input.value = values[index] || ""; });
+  charCount.textContent = `${messageInput.value.length} / ${MAX_MESSAGE}`;
+}
+// Templates and date chips fill fields from a click, so clicks count too.
+for (const type of ["input", "click"]) form.addEventListener(type, saveDraft);
+
 if (requireAuth()) {
+  restoreDraft().catch(() => {});
   setStep(0);
   form.hidden = false;
   requestApi("/friends").then(showDelivery).catch((error) => {

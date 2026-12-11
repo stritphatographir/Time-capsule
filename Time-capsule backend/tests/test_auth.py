@@ -203,10 +203,12 @@ def test_user_cannot_read_modify_or_delete_foreign_capsule(client, make_client):
         bob.post(f"{base}/open"), bob.put(f"{base}/reflection", json={"text": "x"}),
         bob.get(f"{base}/recipients"), bob.post(f"{base}/recipients", json={"email": "x@example.com"}),
         bob.delete(f"{base}/recipients/1"),
+        bob.post(f"{base}/media", files={"file": ("a.gif", b"GIF89a" + bytes(20), "image/gif")}),
     ]
+    # Ответ такой же, как для несуществующей капсулы: чужой не узнаёт, что она есть.
     for response in responses:
-        assert response.status_code == 403
-        assert error_code(response) == "forbidden"
+        assert response.status_code == 404
+        assert error_code(response) == "capsule_not_found"
     # Ничего не изменилось, капсула цела.
     assert client.get(base).json()["title"] == "Mine"
 
@@ -215,7 +217,7 @@ def test_forbidden_requests_do_not_change_state(client, make_client):
     capsule_id = make_capsule(client)
     client.post(f"/capsules/{capsule_id}/recipients", json={"email": "friend@example.com"})
     bob = make_client("bob")
-    assert bob.delete(f"/capsules/{capsule_id}/recipients/1").status_code == 403
+    assert bob.delete(f"/capsules/{capsule_id}/recipients/1").status_code == 404
     assert len(client.get(f"/capsules/{capsule_id}/recipients").json()) == 1
 
 

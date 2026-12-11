@@ -50,7 +50,7 @@ Register with **POST /auth/register** (`email`, `username`, `password` of 8 to 7
 | User | Create capsules. Read, edit, open, reflect on, delete their own capsules and manage their recipients. List only their own capsules. Add signed notes to sealed capsules they own or contribute to. |
 | Admin | Everything a user can do, on every capsule. |
 
-Using someone else's capsule returns 403, a missing one 404. Nobody can become an admin through the API. Promote a user from the command line: `python -m app.make_admin ana@example.com`, run in `Time-capsule backend` with `DATABASE_URL` set. Capsules created before this migration have no owner and are visible only to admins.
+A capsule you cannot see returns 404, the same as a missing one. A capsule you can see but may not change returns 403. Nobody can become an admin through the API. Promote a user from the command line: `python -m app.make_admin ana@example.com`, run in `Time-capsule backend` with `DATABASE_URL` set. Capsules created before this migration have no owner and are visible only to admins.
 
 ## Try a group capsule
 
